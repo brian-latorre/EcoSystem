@@ -4,7 +4,12 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.modules.auth.dependencies import get_current_user, require_roles
 from app.modules.auth.models import UserRole
-from app.modules.containers.schemas import (ContainerCreate, ContainerResponse, ContainerUpdate)
+from app.modules.containers.schemas import (
+    ContainerCreate,
+    ContainerResponse,
+    ContainerThresholdUpdate,
+    ContainerUpdate,
+)
 from app.modules.containers.repository import ContainerRepository
 from pydantic import BaseModel, Field
 from app.modules.containers.adapters import GeoJsonContainerAdapter
@@ -153,6 +158,24 @@ def get_nearby_containers_geojson(
     )
 
     return GeoJsonContainerAdapter.to_feature_collection(containers)
+
+@router.patch(
+    "/{container_id}/threshold",
+    response_model=ContainerResponse,
+    status_code=status.HTTP_200_OK,
+)
+def update_container_threshold(
+    container_id: int,
+    payload: ContainerThresholdUpdate,
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_roles(*ADMIN_ROLES)),
+):
+    service = ContainerThresholdService(db)
+    return service.update_container_threshold(
+        container_id=container_id,
+        report_threshold=payload.report_threshold,
+    )
+
 
 # POST: Reportar un contenedor lleno
 @router.post(

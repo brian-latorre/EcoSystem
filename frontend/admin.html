@@ -145,6 +145,36 @@
     </section>
 
     <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Calibración Individual de Contenedores</h2>
+          <p class="text-xs text-slate-500">Define un umbral propio por contenedor o deja el campo vacío para heredar el umbral global.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="containerSearchInput" type="search" placeholder="Buscar por código, nombre o dirección..." class="w-64 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
+          <button id="refreshContainersBtn" type="button" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-xl transition">
+            Recargar Contenedores
+          </button>
+        </div>
+      </div>
+      <div class="overflow-x-auto max-h-96 overflow-y-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+            <tr>
+              <th class="px-3 py-2">Contenedor</th>
+              <th class="px-3 py-2">Estado</th>
+              <th class="px-3 py-2">Reportes</th>
+              <th class="px-3 py-2">Capacidad</th>
+              <th class="px-3 py-2">Umbral Efectivo</th>
+              <th class="px-3 py-2 text-right">Calibrar Umbral</th>
+            </tr>
+          </thead>
+          <tbody id="containersTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <div>
           <h2 class="text-base font-bold text-slate-900">Bandeja del Coordinador Ambiental — Denuncias de Basura</h2>
@@ -162,6 +192,9 @@
     const BASE_URL = window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
     const GOV_API = `${BASE_URL}/api/v1/governance`;
     const REPORTS_API = `${BASE_URL}/api/v1/waste-reports`;
+    const CONTAINERS_API = `${BASE_URL}/api/v1/containers`;
+    let globalThreshold = 3;
+    let cachedContainers = [];
 
     function renderAdminSession() {
       const raw = localStorage.getItem("ecosystem_user");
@@ -189,8 +222,10 @@
           (p) => p.param_key === "DEFAULT_CONTAINER_REPORT_THRESHOLD"
         );
         if (thresh) {
+          globalThreshold = parseInt(thresh.param_value, 10) || 3;
           document.getElementById("kpiThreshold").textContent = thresh.param_value;
           document.getElementById("threshVal").value = thresh.param_value;
+          if (cachedContainers.length) renderContainersTable();
         }
 
         const multContainer = document.getElementById("multipliersList");
@@ -464,13 +499,152 @@
       }
     }
 
+    function renderContainersTable() {
+      const tbody = document.getElementById("containersTableBody");
+      tbody.innerHTML = "";
+      const query = (document.getElementById("containerSearchInput").value || "").trim().toLowerCase();
+      const filtered = cachedContainers.filter((c) => {
+        if (!query) return true;
+        return (
+          (c.code || "").toLowerCase().includes(query) ||
+          (c.name || "").toLowerCase().includes(query) ||
+          (c.address || "").toLowerCase().includes(query)
+        );
+      });
+
+      if (!filtered.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 6;
+        td.className = "px-3 py-4 text-center text-slate-400";
+        td.textContent = "No se encontraron contenedores con ese criterio.";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      filtered.forEach((c) => {
+        const tr = document.createElement("tr");
+
+        const tdInfo = document.createElement("td");
+        tdInfo.className = "px-3 py-2";
+        const codeEl = document.createElement("p");
+        codeEl.className = "font-mono font-bold text-slate-900";
+        codeEl.textContent = `${c.code} · ${c.name}`;
+        const addrEl = document.createElement("p");
+        addrEl.className = "text-[11px] text-slate-500";
+        addrEl.textContent = c.address;
+        tdInfo.append(codeEl, addrEl);
+
+        const tdStatus = document.createElement("td");
+        tdStatus.className = "px-3 py-2";
+        const statusBadge = document.createElement("span");
+        const statusClass = c.status === "LLENO"
+          ? "bg-amber-50 text-amber-800 border border-amber-200"
+          : c.status === "DISPONIBLE"
+            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+            : "bg-slate-100 text-slate-500 border border-slate-200";
+        statusBadge.className = `px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusClass}`;
+        statusBadge.textContent = c.status;
+        tdStatus.appendChild(statusBadge);
+
+        const tdReports = document.createElement("td");
+        tdReports.className = "px-3 py-2 font-semibold text-slate-800";
+        tdReports.textContent = String(c.current_reports_count ?? 0);
+
+        const tdCapacity = document.createElement("td");
+        tdCapacity.className = "px-3 py-2 text-slate-600";
+        tdCapacity.textContent = `${Number(c.capacity_kg || 0).toFixed(0)} kg`;
+
+        const isCustom = c.report_threshold !== null && c.report_threshold !== undefined;
+        const effectiveValue = isCustom ? c.report_threshold : globalThreshold;
+        const tdEffective = document.createElement("td");
+        tdEffective.className = "px-3 py-2";
+        const effVal = document.createElement("span");
+        effVal.className = "font-bold text-slate-900 mr-1.5";
+        effVal.textContent = String(effectiveValue);
+        const effBadge = document.createElement("span");
+        effBadge.className = isCustom
+          ? "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700"
+          : "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600";
+        effBadge.textContent = isCustom ? "Propio" : "Heredado";
+        tdEffective.append(effVal, effBadge);
+
+        const tdAction = document.createElement("td");
+        tdAction.className = "px-3 py-2 text-right";
+        const controls = document.createElement("div");
+        controls.className = "inline-flex items-center justify-end gap-1.5";
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "1";
+        input.max = "50";
+        input.step = "1";
+        input.placeholder = "Global";
+        input.value = isCustom ? String(c.report_threshold) : "";
+        input.className = "w-20 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs text-right";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "Guardar";
+        btn.className = "bg-slate-900 hover:bg-slate-800 text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold transition";
+        btn.addEventListener("click", () => saveContainerThreshold(c.id, c.code, input.value));
+        controls.append(input, btn);
+        tdAction.appendChild(controls);
+
+        tr.append(tdInfo, tdStatus, tdReports, tdCapacity, tdEffective, tdAction);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function loadContainers() {
+      try {
+        const res = await fetch(`${CONTAINERS_API}/`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        cachedContainers = await res.json();
+        renderContainersTable();
+      } catch (err) {
+        showToast(`Error al cargar contenedores: ${err.message}`, true);
+      }
+    }
+
+    async function saveContainerThreshold(containerId, containerCode, rawValue) {
+      const trimmed = String(rawValue ?? "").trim();
+      let thresholdValue = null;
+      if (trimmed !== "") {
+        const parsed = parseInt(trimmed, 10);
+        if (!Number.isInteger(parsed) || parsed < 1 || parsed > 50) {
+          showToast("El umbral individual debe ser un entero entre 1 y 50, o vacío para heredar el global.", true);
+          return;
+        }
+        thresholdValue = parsed;
+      }
+      try {
+        const res = await fetch(`${CONTAINERS_API}/${containerId}/threshold`, {
+          method: "PATCH",
+          headers: getAuthHeaders(true),
+          body: JSON.stringify({ report_threshold: thresholdValue })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        showToast(
+          thresholdValue === null
+            ? `Contenedor ${containerCode} volvió al umbral global (${globalThreshold}).`
+            : `Umbral de ${containerCode} actualizado a ${thresholdValue} (estado: ${data.status}).`
+        );
+        await loadContainers();
+      } catch (err) {
+        showToast(`Error al calibrar ${containerCode}: ${err.message}`, true);
+      }
+    }
+
     async function refreshAll() {
-      await Promise.all([loadPolicies(), loadStaff(), loadWasteReports()]);
+      await Promise.all([loadPolicies(), loadStaff(), loadContainers(), loadWasteReports()]);
     }
 
     document.getElementById("saveThreshBtn").addEventListener("click", updateThreshold);
     document.getElementById("saveMultBtn").addEventListener("click", saveMultiplier);
     document.getElementById("refreshReportsBtn").addEventListener("click", loadWasteReports);
+    document.getElementById("refreshContainersBtn").addEventListener("click", loadContainers);
+    document.getElementById("containerSearchInput").addEventListener("input", renderContainersTable);
     document.getElementById("refreshAllBtn").addEventListener("click", refreshAll);
 
     renderAdminSession();

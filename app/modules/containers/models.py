@@ -50,6 +50,10 @@ class Container(Base):
         Float, default=150.0, nullable=False
     )
 
+    report_threshold: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, default=None
+    )
+
 
 class ContainerCitizenReport(Base):
     __tablename__ = "container_citizen_reports"

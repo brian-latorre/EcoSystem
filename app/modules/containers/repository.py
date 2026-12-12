@@ -72,7 +72,8 @@ class ContainerRepository:
             geom=wkt_point,
             status="DISPONIBLE",
             current_reports_count=0,
-            capacity_kg=payload.capacity_kg
+            capacity_kg=payload.capacity_kg,
+            report_threshold=payload.report_threshold,
         )
 
         try:
@@ -148,6 +149,7 @@ class ContainerRepository:
         container.latitude = payload.latitude
         container.longitude = payload.longitude
         container.capacity_kg = payload.capacity_kg
+        container.report_threshold = payload.report_threshold
 
         # Sincronizar las coordenadas con PostGIS
         container.geom = WKTElement(

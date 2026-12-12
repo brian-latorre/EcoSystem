@@ -1,3 +1,4 @@
+import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
@@ -8,6 +9,7 @@ from app.core.database import Base, engine, init_postgis_extension
 
 
 settings = get_settings()
+logger = logging.getLogger("ecosystem")
 app = FastAPI(title=settings.PROJECT_NAME, version="2.0.0-Sprint2")
 
 
@@ -37,8 +39,18 @@ def on_startup():
                     "ALTER COLUMN photo_evidence_url TYPE TEXT;"
                 )
             )
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("No se pudo ejecutar migración 001 (photo_evidence_url): %s", exc)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE containers "
+                    "ADD COLUMN IF NOT EXISTS report_threshold INTEGER NULL;"
+                )
+            )
+    except Exception as exc:
+        logger.warning("No se pudo ejecutar migración 002 (report_threshold): %s", exc)
     try:
         from app.modules.auth.seed import run_seed as seed_auth
         from app.modules.containers.seed import run_seed as seed_containers
