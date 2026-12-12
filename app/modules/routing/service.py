@@ -1,8 +1,9 @@
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from app.core.config import get_settings
 from app.modules.routing.adapters import OpenRouteServiceAdapter
+from app.modules.routing.models import RoadBlockage
 from app.modules.routing.repository import RoutingContainerRepository
-from app.modules.routing.schemas import RoutingModeEnum
+from app.modules.routing.schemas import RoadBlockageCreate, RoutingModeEnum
 from app.modules.routing.strategies import (
     GeoNode,
     IRoutingStrategy,
@@ -33,11 +34,33 @@ class RoutingService:
             timeout_seconds=self._settings.ROUTING_HTTP_TIMEOUT_SECONDS,
         )
 
-    def _resolve_strategy(self, mode: RoutingModeEnum) -> IRoutingStrategy:
+    def _load_avoid_zones(self) -> List[Dict[str, Any]]:
+        loader = getattr(self._repository, "list_active_blockages", None)
+        if loader is None:
+            return []
+        blockages = loader()
+        return [
+            {
+                "id": b.id,
+                "label": b.label,
+                "latitude": float(b.latitude),
+                "longitude": float(b.longitude),
+                "radius_m": float(b.radius_m),
+            }
+            for b in blockages
+        ]
+
+    def _resolve_strategy(
+        self, mode: RoutingModeEnum, avoid_zones: Optional[List[Dict[str, Any]]] = None
+    ) -> IRoutingStrategy:
         if mode == RoutingModeEnum.ROAD:
-            return RoadNetworkAdapterTSPStrategy(self._build_road_adapter())
+            return RoadNetworkAdapterTSPStrategy(
+                self._build_road_adapter(), avoid_zones=avoid_zones
+            )
         if mode == RoutingModeEnum.TWO_OPT:
-            return TwoOptTSPStrategy(self._build_road_adapter())
+            return TwoOptTSPStrategy(
+                self._build_road_adapter(), avoid_zones=avoid_zones
+            )
         return NearestNeighborTSPStrategy()
 
     def compute_daily_route(self, mode: RoutingModeEnum) -> Dict[str, Any]:
@@ -49,5 +72,22 @@ class RoutingService:
             "Cochera Municipal del Rímac",
         )
         stops = self._repository.get_full_stops_or_fallback(FALLBACK_RIMAC_NODES)
-        strategy = self._resolve_strategy(mode)
-        return RoutePlannerContext(strategy).compute_optimal_circuit(depot, stops)
+        avoid_zones = self._load_avoid_zones()
+        strategy = self._resolve_strategy(mode, avoid_zones=avoid_zones)
+        plan = RoutePlannerContext(strategy).compute_optimal_circuit(depot, stops)
+        plan["active_blockages_count"] = len(avoid_zones)
+        return plan
+
+    def list_active_blockages(self) -> List[RoadBlockage]:
+        return self._repository.list_active_blockages()
+
+    def create_blockage(self, payload: RoadBlockageCreate) -> RoadBlockage:
+        return self._repository.create_blockage(
+            label=payload.label,
+            latitude=payload.latitude,
+            longitude=payload.longitude,
+            radius_m=payload.radius_m,
+        )
+
+    def deactivate_blockage(self, blockage_id: int) -> Optional[RoadBlockage]:
+        return self._repository.deactivate_blockage(blockage_id)

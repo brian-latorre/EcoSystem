@@ -10,6 +10,7 @@ import httpx
 DEFAULT_DEMO_ORS_KEY = "demo_key_protected_by_adapter"
 DEFAULT_OSRM_BASE_URL = "https://router.project-osrm.org"
 ORS_DIRECTIONS_URL = "https://api.openrouteservice.org/v2/directions/driving-car/geojson"
+METERS_PER_DEG_LAT = 111_320.0
 
 
 def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -49,6 +50,97 @@ def _avoid_zones_fingerprint(avoid_zones: Optional[List[Dict[str, Any]]]) -> str
     )
     raw = json.dumps(normalized, separators=(",", ":"))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
+
+
+def _to_local_xy_m(
+    lat: float, lon: float, ref_lat: float, ref_lon: float
+) -> Tuple[float, float]:
+    meters_per_deg_lon = METERS_PER_DEG_LAT * max(0.01, math.cos(math.radians(ref_lat)))
+    return (lon - ref_lon) * meters_per_deg_lon, (lat - ref_lat) * METERS_PER_DEG_LAT
+
+
+def _point_to_segment_distance_m(
+    point: Tuple[float, float],
+    seg_start: List[float],
+    seg_end: List[float],
+) -> float:
+    ref_lat, ref_lon = point
+    ax, ay = _to_local_xy_m(seg_start[0], seg_start[1], ref_lat, ref_lon)
+    bx, by = _to_local_xy_m(seg_end[0], seg_end[1], ref_lat, ref_lon)
+    abx, aby = bx - ax, by - ay
+    ab_len_sq = abx * abx + aby * aby
+    if ab_len_sq <= 1e-9:
+        return math.hypot(ax, ay)
+    t = max(0.0, min(1.0, (-(ax * abx + ay * aby)) / ab_len_sq))
+    cx, cy = ax + t * abx, ay + t * aby
+    return math.hypot(cx, cy)
+
+
+def _intersected_blockages(
+    geometry: List[List[float]], avoid_zones: Optional[List[Dict[str, Any]]]
+) -> List[Dict[str, Any]]:
+    if not geometry or not avoid_zones:
+        return []
+    hits: List[Dict[str, Any]] = []
+    for zone in avoid_zones:
+        center = (float(zone["latitude"]), float(zone["longitude"]))
+        radius_m = float(zone.get("radius_m", 80.0))
+        hit = False
+        if len(geometry) == 1:
+            hit = _point_to_segment_distance_m(center, geometry[0], geometry[0]) <= radius_m
+        else:
+            for idx in range(len(geometry) - 1):
+                if _point_to_segment_distance_m(center, geometry[idx], geometry[idx + 1]) <= radius_m:
+                    hit = True
+                    break
+        if hit:
+            hits.append(zone)
+    return hits
+
+
+def _compute_detour_waypoints(
+    origin: Tuple[float, float],
+    destination: Tuple[float, float],
+    blockage: Dict[str, Any],
+) -> List[Tuple[float, float]]:
+    b_lat = float(blockage["latitude"])
+    b_lon = float(blockage["longitude"])
+    offset_m = float(blockage.get("radius_m", 80.0)) * 1.8
+
+    ox, oy = _to_local_xy_m(origin[0], origin[1], b_lat, b_lon)
+    dx, dy = _to_local_xy_m(destination[0], destination[1], b_lat, b_lon)
+    vx, vy = dx - ox, dy - oy
+    norm = math.hypot(vx, vy)
+    if norm < 1e-3:
+        ux, uy = 1.0, 0.0
+    else:
+        ux, uy = vx / norm, vy / norm
+
+    meters_per_deg_lon = METERS_PER_DEG_LAT * max(0.01, math.cos(math.radians(b_lat)))
+    waypoints: List[Tuple[float, float]] = []
+    for px, py in ((-uy, ux), (uy, -ux)):
+        wp_lat = b_lat + (py * offset_m) / METERS_PER_DEG_LAT
+        wp_lon = b_lon + (px * offset_m) / meters_per_deg_lon
+        waypoints.append((round(wp_lat, 6), round(wp_lon, 6)))
+    return waypoints
+
+
+def _build_avoid_polygons(avoid_zones: List[Dict[str, Any]], sides: int = 12) -> Dict[str, Any]:
+    polygons: List[List[List[List[float]]]] = []
+    for zone in avoid_zones:
+        b_lat = float(zone["latitude"])
+        b_lon = float(zone["longitude"])
+        radius_m = float(zone.get("radius_m", 80.0))
+        meters_per_deg_lon = METERS_PER_DEG_LAT * max(0.01, math.cos(math.radians(b_lat)))
+        ring: List[List[float]] = []
+        for idx in range(sides):
+            angle = (2.0 * math.pi * idx) / sides
+            lat = b_lat + (math.sin(angle) * radius_m) / METERS_PER_DEG_LAT
+            lon = b_lon + (math.cos(angle) * radius_m) / meters_per_deg_lon
+            ring.append([round(lon, 6), round(lat, 6)])
+        ring.append(ring[0])
+        polygons.append([ring])
+    return {"type": "MultiPolygon", "coordinates": polygons}
 
 
 class IExternalDistancePort(ABC):
@@ -254,6 +346,87 @@ class OpenRouteServiceAdapter(IExternalDistancePort):
             "avoided_blockages": [],
         }
 
+    def _resolve_osrm_leg(
+        self,
+        origin: Tuple[float, float],
+        destination: Tuple[float, float],
+        avoid_zones: Optional[List[Dict[str, Any]]],
+    ) -> Dict[str, Any]:
+        routes = self._osrm_client.fetch_routes([origin, destination], alternatives=True)
+        primary = routes[0]
+        if not avoid_zones:
+            return {
+                **primary,
+                "source": "osrm_street_network",
+                "detour_applied": False,
+                "avoided_blockages": [],
+            }
+
+        primary_hits = _intersected_blockages(primary["geometry"], avoid_zones)
+        if not primary_hits:
+            return {
+                **primary,
+                "source": "osrm_street_network",
+                "detour_applied": False,
+                "avoided_blockages": [],
+            }
+
+        avoided_labels = [str(z["label"]) for z in primary_hits]
+
+        clean_alternatives = [
+            alt for alt in routes[1:] if not _intersected_blockages(alt["geometry"], avoid_zones)
+        ]
+        if clean_alternatives:
+            best_alt = min(clean_alternatives, key=lambda r: r["distance_km"])
+            return {
+                **best_alt,
+                "source": "osrm_street_network",
+                "detour_applied": True,
+                "avoided_blockages": avoided_labels,
+            }
+
+        detour_candidates: List[Dict[str, Any]] = []
+        for waypoint in _compute_detour_waypoints(origin, destination, primary_hits[0]):
+            try:
+                detour_routes = self._osrm_client.fetch_routes(
+                    [origin, waypoint, destination], alternatives=False
+                )
+                detour_candidates.extend(detour_routes)
+            except Exception:
+                continue
+
+        clean_detours = [
+            cand for cand in detour_candidates if not _intersected_blockages(cand["geometry"], avoid_zones)
+        ]
+        if clean_detours:
+            best_detour = min(clean_detours, key=lambda r: r["distance_km"])
+            return {
+                **best_detour,
+                "source": "osrm_street_network",
+                "detour_applied": True,
+                "avoided_blockages": avoided_labels,
+            }
+
+        if detour_candidates:
+            best_partial = min(
+                detour_candidates,
+                key=lambda r: (len(_intersected_blockages(r["geometry"], avoid_zones)), r["distance_km"]),
+            )
+            if len(_intersected_blockages(best_partial["geometry"], avoid_zones)) < len(primary_hits):
+                return {
+                    **best_partial,
+                    "source": "osrm_street_network",
+                    "detour_applied": True,
+                    "avoided_blockages": avoided_labels,
+                }
+
+        return {
+            **primary,
+            "source": "osrm_street_network",
+            "detour_applied": False,
+            "avoided_blockages": [],
+        }
+
     def get_road_leg(
         self,
         origin: Tuple[float, float],
@@ -285,29 +458,24 @@ class OpenRouteServiceAdapter(IExternalDistancePort):
 
         if _has_real_api_key(self.api_key):
             try:
+                avoid_polygons = _build_avoid_polygons(avoid_zones) if avoid_zones else None
                 ors_route = self._client.fetch_directions(
                     [origin[1], origin[0]],
                     [destination[1], destination[0]],
+                    avoid_polygons=avoid_polygons,
                 )
                 result = {
                     **ors_route,
                     "source": "ors_street_network",
-                    "detour_applied": False,
-                    "avoided_blockages": [],
+                    "detour_applied": bool(avoid_zones),
+                    "avoided_blockages": [str(z["label"]) for z in (avoid_zones or [])],
                 }
             except Exception:
                 result = None
 
         if result is None:
             try:
-                routes = self._osrm_client.fetch_routes([origin, destination], alternatives=True)
-                best = routes[0]
-                result = {
-                    **best,
-                    "source": "osrm_street_network",
-                    "detour_applied": False,
-                    "avoided_blockages": [],
-                }
+                result = self._resolve_osrm_leg(origin, destination, avoid_zones)
             except Exception:
                 result = self._fallback_leg(origin, destination)
 

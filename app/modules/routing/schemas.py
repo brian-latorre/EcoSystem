@@ -1,6 +1,7 @@
+from datetime import datetime
 from enum import Enum
 from typing import List
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class RoutingModeEnum(str, Enum):
@@ -46,3 +47,22 @@ class RoutePlanResponse(BaseModel):
     savings_vs_baseline_km: float = Field(
         default=0.0, ge=0.0, description="Ahorro en km frente a línea base Nearest Neighbor"
     )
+
+
+class RoadBlockageCreate(BaseModel):
+    label: str = Field(..., min_length=2, max_length=160, description="Motivo o ubicación del bloqueo")
+    latitude: float = Field(..., ge=-90.0, le=90.0, description="Latitud WGS84 del bloqueo")
+    longitude: float = Field(..., ge=-180.0, le=180.0, description="Longitud WGS84 del bloqueo")
+    radius_m: float = Field(default=80.0, ge=20.0, le=400.0, description="Radio de exclusión en metros")
+
+
+class RoadBlockageResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    label: str
+    latitude: float
+    longitude: float
+    radius_m: float
+    is_active: bool
+    created_at: datetime
