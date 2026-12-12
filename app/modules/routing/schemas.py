@@ -28,3 +28,21 @@ class RoutePlanResponse(BaseModel):
     ordered_stops: List[RouteStopResponse] = Field(
         default_factory=list, description="Lista secuencial de paradas"
     )
+    route_geometry: List[List[float]] = Field(
+        default_factory=list, description="Polilínea completa [lat, lon] del recorrido"
+    )
+    return_geometry: List[List[float]] = Field(
+        default_factory=list, description="Polilínea [lat, lon] de regreso al depósito"
+    )
+    routing_source: str = Field(
+        default="haversine_geodesic", description="Motor de cálculo empleado"
+    )
+    active_blockages_count: int = Field(
+        default=0, ge=0, description="Cantidad de bloqueos viales activos considerados"
+    )
+    avoided_blockages: List[str] = Field(
+        default_factory=list, description="Etiquetas de bloqueos viales evadidos con desvío"
+    )
+    savings_vs_baseline_km: float = Field(
+        default=0.0, ge=0.0, description="Ahorro en km frente a línea base Nearest Neighbor"
+    )

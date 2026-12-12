@@ -26,12 +26,18 @@ class RoutingService:
         self._repository = repository
         self._settings = get_settings()
 
+    def _build_road_adapter(self) -> OpenRouteServiceAdapter:
+        return OpenRouteServiceAdapter(
+            api_key=self._settings.OPENROUTESERVICE_API_KEY,
+            osrm_base_url=self._settings.OSRM_BASE_URL,
+            timeout_seconds=self._settings.ROUTING_HTTP_TIMEOUT_SECONDS,
+        )
+
     def _resolve_strategy(self, mode: RoutingModeEnum) -> IRoutingStrategy:
         if mode == RoutingModeEnum.ROAD:
-            adapter = OpenRouteServiceAdapter(api_key=self._settings.OPENROUTESERVICE_API_KEY)
-            return RoadNetworkAdapterTSPStrategy(adapter)
+            return RoadNetworkAdapterTSPStrategy(self._build_road_adapter())
         if mode == RoutingModeEnum.TWO_OPT:
-            return TwoOptTSPStrategy()
+            return TwoOptTSPStrategy(self._build_road_adapter())
         return NearestNeighborTSPStrategy()
 
     def compute_daily_route(self, mode: RoutingModeEnum) -> Dict[str, Any]:
