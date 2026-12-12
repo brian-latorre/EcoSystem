@@ -2,6 +2,8 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.modules.auth.dependencies import require_roles
+from app.modules.auth.models import UserRole
 from app.modules.plant.flyweight import MaterialFlyweightFactory
 from app.modules.plant.repository import PlantRepository
 from app.modules.plant.schemas import (
@@ -55,6 +57,7 @@ def process_package(
     package_code: str,
     payload: PlantProcessInput,
     service: PlantService = Depends(get_plant_service),
+    _: dict = Depends(require_roles(UserRole.OPERARIO, UserRole.ADMIN, UserRole.SUPERVISOR)),
 ):
     try:
         return service.process_package(package_code, payload)

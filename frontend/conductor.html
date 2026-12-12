@@ -223,7 +223,8 @@
       const sector = document.getElementById("sectorSelect").value;
       try {
         const res = await fetch(`${BASE_URL}/api/v1/drop-and-go/sectors/${encodeURIComponent(sector)}/announce-arrival`, {
-          method: "POST"
+          method: "POST",
+          headers: getAuthHeaders()
         });
         const data = await res.json();
         if (!res.ok) {

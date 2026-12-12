@@ -256,7 +256,7 @@
       try {
         const res = await fetch(`${GOV_API}/policies/multipliers`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: getAuthHeaders(true),
           body: JSON.stringify({ material_type: mat, points_per_kg: pts, co2_saved_per_kg: co2 })
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -271,7 +271,8 @@
       const tbody = document.getElementById("staffTableBody");
       tbody.innerHTML = "";
       try {
-        const res = await fetch(`${GOV_API}/staff`);
+        const res = await fetch(`${GOV_API}/staff`, { headers: getAuthHeaders() });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const staff = await res.json();
         document.getElementById("kpiStaff").textContent = staff.filter((s) => s.is_active).length;
 
@@ -336,7 +337,10 @@
 
     async function deactivateStaff(userId, fullName) {
       try {
-        const res = await fetch(`${GOV_API}/staff/${userId}`, { method: "DELETE" });
+        const res = await fetch(`${GOV_API}/staff/${userId}`, {
+          method: "DELETE",
+          headers: getAuthHeaders()
+        });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
         showToast(`Personal ${fullName} desactivado correctamente.`);
@@ -358,7 +362,7 @@
       try {
         const res = await fetch(`${GOV_API}/staff`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: getAuthHeaders(true),
           body: JSON.stringify(payload)
         });
         const data = await res.json();
@@ -374,7 +378,10 @@
 
     async function resolveWasteReport(reportId) {
       try {
-        const res = await fetch(`${REPORTS_API}/${reportId}/resolve`, { method: "PATCH" });
+        const res = await fetch(`${REPORTS_API}/${reportId}/resolve`, {
+          method: "PATCH",
+          headers: getAuthHeaders()
+        });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
         showToast(`Denuncia #${reportId} marcada como ATENDIDA.`);

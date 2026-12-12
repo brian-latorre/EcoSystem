@@ -2,6 +2,7 @@ import pytest
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from sqlalchemy import select, text
+from app.modules.auth.security import create_access_token
 from app.modules.containers.models import (Container, ContainerFullEvent, ContainerCitizenReport)
 from tests.containers.conftest import TestingSessionLocal
 from app.modules.containers.service import ContainerThresholdService
@@ -30,8 +31,11 @@ def container_id(client):
 
 # Función auxiliar para reportar un contenedor lleno
 def report(client, container_id, citizen_id):
+    token_user_id = citizen_id if citizen_id > 0 else 10
+    token = create_access_token(token_user_id, "CIUDADANO", f"vecino{token_user_id}@rimac.pe")
     return client.post(
         f"{BASE_URL}/{container_id}/report-full",
+        headers={"Authorization": f"Bearer {token}"},
         json={"citizen_id": citizen_id}
     )
 

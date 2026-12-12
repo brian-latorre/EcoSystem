@@ -5,6 +5,7 @@ from sqlalchemy.pool import StaticPool
 from app.core.database import get_db
 from app.main import app
 from app.modules.auth.models import User, UserRole
+from app.modules.auth.security import create_access_token
 from app.modules.drop_and_go.models import DropAndGoRequest
 from app.modules.governance.models import MaterialPointMultiplier
 from app.modules.plant.evaluators import (
@@ -77,8 +78,14 @@ def test_material_evaluator_factory_returns_expected_strategies():
     assert contaminated.evaluate(5.0, 6) == 0
 
 
+def _operator_headers():
+    token = create_access_token(1, "OPERARIO", "operario@rimac.gob.pe")
+    return {"Authorization": f"Bearer {token}"}
+
+
 def test_plant_lookup_process_and_credit_points():
     client, citizen_id = _setup_in_memory_plant()
+    headers = _operator_headers()
     try:
         lookup = client.get("/api/v1/plant/packages/%23ECO-2026-AB12")
         assert lookup.status_code == 200
@@ -86,6 +93,7 @@ def test_plant_lookup_process_and_credit_points():
 
         processed = client.post(
             "/api/v1/plant/packages/ECO-2026-AB12/process",
+            headers=headers,
             json={
                 "verified_weight_kg": 2.5,
                 "verified_material": "PLASTICO",
@@ -103,6 +111,7 @@ def test_plant_lookup_process_and_credit_points():
 
         duplicate = client.post(
             "/api/v1/plant/packages/ECO-2026-AB12/process",
+            headers=headers,
             json={
                 "verified_weight_kg": 1.0,
                 "verified_material": "PLASTICO",
@@ -117,9 +126,11 @@ def test_plant_lookup_process_and_credit_points():
 
 def test_plant_contaminated_package_awards_zero_points():
     client, citizen_id = _setup_in_memory_plant()
+    headers = _operator_headers()
     try:
         res = client.post(
             "/api/v1/plant/packages/ECO-2026-AB12/process",
+            headers=headers,
             json={
                 "verified_weight_kg": 3.0,
                 "verified_material": "PLASTICO",

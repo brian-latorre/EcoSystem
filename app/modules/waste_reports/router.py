@@ -2,6 +2,8 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.modules.auth.dependencies import require_roles
+from app.modules.auth.models import UserRole
 from app.modules.waste_reports.schemas import (WasteReportCreate, WasteReportResponse)
 from app.modules.waste_reports.service import (WasteReportService, WasteReportNotFound,
     WasteReportAlreadyResolved,InvalidWasteReportLocation)
@@ -55,7 +57,8 @@ def resolve_report(
     report_id: int,
     service: WasteReportService = Depends(
         get_waste_report_service
-    )
+    ),
+    _: dict = Depends(require_roles(UserRole.ADMIN, UserRole.COORDINADOR, UserRole.SUPERVISOR)),
 ):
     try:
         return service.resolve_report(report_id)

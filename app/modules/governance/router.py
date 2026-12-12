@@ -3,6 +3,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from app.core.database import get_db
+from app.modules.auth.dependencies import require_roles
+from app.modules.auth.models import UserRole
 from app.modules.governance.models import SystemParameterPolicy, MaterialPointMultiplier
 from app.modules.governance.schemas import (
     ParameterUpdateInput,
@@ -22,8 +24,16 @@ def list_business_policies(db: Session = Depends(get_db)):
     return {"system_parameters": params, "material_multipliers": multipliers}
 
 
+ADMIN_ROLES = (UserRole.ADMIN, UserRole.COORDINADOR, UserRole.SUPERVISOR)
+
+
 @router.put("/policies/parameters/{param_key}")
-def update_system_parameter(param_key: str, payload: ParameterUpdateInput, db: Session = Depends(get_db)):
+def update_system_parameter(
+    param_key: str,
+    payload: ParameterUpdateInput,
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_roles(*ADMIN_ROLES)),
+):
     policy = db.scalar(select(SystemParameterPolicy).where(SystemParameterPolicy.param_key == param_key))
     if not policy:
         policy = SystemParameterPolicy(
@@ -41,7 +51,11 @@ def update_system_parameter(param_key: str, payload: ParameterUpdateInput, db: S
 
 
 @router.post("/policies/multipliers", status_code=status.HTTP_201_CREATED)
-def upsert_material_multiplier(payload: MultiplierCreateInput, db: Session = Depends(get_db)):
+def upsert_material_multiplier(
+    payload: MultiplierCreateInput,
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_roles(*ADMIN_ROLES)),
+):
     mat_key = payload.material_type.upper()
     existing = db.scalar(select(MaterialPointMultiplier).where(MaterialPointMultiplier.material_type == mat_key))
     if existing:
@@ -62,7 +76,11 @@ def upsert_material_multiplier(payload: MultiplierCreateInput, db: Session = Dep
 
 
 @router.post("/staff", response_model=StaffMemberResponse, status_code=status.HTTP_201_CREATED)
-def register_operational_staff(payload: StaffCreateInput, db: Session = Depends(get_db)):
+def register_operational_staff(
+    payload: StaffCreateInput,
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_roles(*ADMIN_ROLES)),
+):
     normalized_role = payload.role.upper()
     if normalized_role not in STAFF_ROLES:
         raise HTTPException(
@@ -79,13 +97,20 @@ def register_operational_staff(payload: StaffCreateInput, db: Session = Depends(
 
 
 @router.get("/staff", response_model=List[StaffMemberResponse])
-def list_staff(db: Session = Depends(get_db)):
+def list_staff(
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_roles(*ADMIN_ROLES)),
+):
     repo = GovernanceStaffRepository(db)
     return repo.list_staff()
 
 
 @router.delete("/staff/{user_id}")
-def deactivate_staff_member(user_id: int, db: Session = Depends(get_db)):
+def deactivate_staff_member(
+    user_id: int,
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_roles(*ADMIN_ROLES)),
+):
     repo = GovernanceStaffRepository(db)
     success = repo.deactivate_staff(user_id)
     if not success:
