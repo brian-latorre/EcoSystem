@@ -12,6 +12,9 @@
     .leaflet-container {
       z-index: 1;
     }
+    .leaflet-container.picking-blockage {
+      cursor: crosshair;
+    }
     .stop-pin {
       display: flex;
       align-items: center;
@@ -51,6 +54,9 @@
           <span id="driverBadge" class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
             Conductor en Turno
           </span>
+          <span id="sourceBadge" class="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">
+            Fuente: —
+          </span>
         </div>
         <h1 class="text-2xl font-extrabold text-slate-900 mt-1">Hoja de Ruta Diaria — Rímac</h1>
         <p id="summary" class="text-xs text-slate-500 mt-0.5">Calculando circuito de recolección...</p>
@@ -58,9 +64,9 @@
 
       <div class="flex flex-wrap items-center gap-2.5">
         <select id="modeSelect" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-          <option value="haversine">Ruta más cercana</option>
-          <option value="road">Red vial urbana</option>
-          <option value="two_opt">Ruta optimizada sin cruces</option>
+          <option value="haversine">Línea base geodésica (Haversine)</option>
+          <option value="road" selected>Red vial urbana (Calles reales)</option>
+          <option value="two_opt">Optimizada sin cruces (2-Opt vial)</option>
         </select>
         <button id="refreshRouteBtn" type="button" class="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -71,7 +77,7 @@
       </div>
     </header>
 
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
         <p class="text-xs font-semibold text-slate-500 uppercase">Paradas Pendientes</p>
         <p id="kpiStops" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
@@ -79,10 +85,16 @@
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
         <p class="text-xs font-semibold text-slate-500 uppercase">Distancia Circuito</p>
         <p id="kpiDistance" class="text-2xl font-extrabold text-emerald-600 mt-1">0.0 km</p>
+        <p id="kpiSavings" class="text-[11px] font-semibold text-indigo-600 mt-0.5 hidden"></p>
       </div>
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
         <p class="text-xs font-semibold text-slate-500 uppercase">Tiempo Estimado</p>
         <p id="kpiMinutes" class="text-2xl font-extrabold text-blue-600 mt-1">0 min</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 uppercase">Desvíos Aplicados</p>
+        <p id="kpiAvoided" class="text-2xl font-extrabold text-rose-600 mt-1">0</p>
+        <p id="kpiAvoidedText" class="text-[11px] text-slate-500 truncate mt-0.5">Sin bloqueos en ruta</p>
       </div>
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
         <p class="text-xs font-semibold text-slate-500 uppercase">Vaciados en Turno</p>
@@ -114,17 +126,45 @@
     <div id="toastBanner" class="hidden rounded-xl p-3 text-sm font-medium"></div>
 
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-      <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
+      <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2.5">
         <div id="map" class="h-[460px] w-full rounded-xl"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-500">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="inline-flex items-center gap-1.5"><span class="w-4 h-0.5 border-t-2 border-dashed border-blue-500 inline-block"></span>Haversine</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-4 h-1 bg-emerald-600 rounded inline-block"></span>Red vial</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-4 h-1 bg-slate-900 rounded inline-block"></span>2-Opt vial</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500/30 border border-rose-600 inline-block"></span>Calle bloqueada</span>
+          </div>
+          <span id="pickHint" class="hidden text-rose-600 font-semibold">Haz clic en cualquier calle del mapa para registrar el bloqueo</span>
+        </div>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col h-[484px]">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col h-[504px]">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
           <h2 class="text-sm font-bold text-slate-900">Secuencia de Paradas</h2>
           <span id="algoBadge" class="text-[11px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full">Ruta</span>
         </div>
         <ol id="stopsList" class="space-y-2.5 overflow-y-auto flex-1 pr-1 text-sm"></ol>
       </div>
+    </section>
+
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Incidencias y Calles Bloqueadas</h2>
+          <p class="text-xs text-slate-500">Marca cierres de vía en el mapa para recalcular el desvío automático por calles alternas.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="blockageLabelInput" type="text" placeholder="Motivo (ej. Obra en Av. Alcázar)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-700 w-52 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+          <input id="blockageRadiusInput" type="number" min="20" max="400" step="10" value="80" title="Radio en metros" class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 w-20 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+          <button id="toggleBlockagePickBtn" type="button" class="inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow-sm">
+            Marcar calle bloqueada en mapa
+          </button>
+        </div>
+      </div>
+      <ul id="blockagesList" class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+        <li class="text-slate-400">Sin bloqueos viales activos.</li>
+      </ul>
     </section>
 
     <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
@@ -141,14 +181,29 @@
     const BASE_URL = window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
     const DEPOT = [-12.0298, -77.0285];
 
+    const STRATEGY_STYLES = {
+      haversine: { color: "#3b82f6", weight: 4, dashArray: "6, 8", opacity: 0.9 },
+      road: { color: "#059669", weight: 5, opacity: 0.92 },
+      two_opt: { color: "#0f172a", weight: 5, opacity: 0.95 }
+    };
+
+    const SOURCE_LABELS = {
+      haversine_geodesic: "Geodésica (línea recta)",
+      osrm_street_network: "OSRM (calles reales OSM)",
+      ors_street_network: "OpenRouteService (calles reales)",
+      fallback_estimated: "Fallback estimado (sin conexión)"
+    };
+
     const map = L.map("map").setView([-12.033, -77.029], 14);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 19,
       attribution: "Tiles &copy; Esri"
     }).addTo(map);
     const routeLayer = L.layerGroup().addTo(map);
+    const blockageLayer = L.layerGroup().addTo(map);
     const markersByCode = new Map();
     let emptiedCount = 0;
+    let pickingBlockage = false;
 
     function renderDriverSession() {
       const raw = localStorage.getItem("ecosystem_user");
@@ -187,8 +242,9 @@
       }
     }
 
-    function getAuthHeaders() {
+    function getAuthHeaders(includeJson = false) {
       const headers = {};
+      if (includeJson) headers["Content-Type"] = "application/json";
       const raw = localStorage.getItem("ecosystem_user");
       if (raw) {
         try {
@@ -197,6 +253,123 @@
         } catch (e) {}
       }
       return headers;
+    }
+
+    function setPickingMode(active) {
+      pickingBlockage = active;
+      const btn = document.getElementById("toggleBlockagePickBtn");
+      const hint = document.getElementById("pickHint");
+      const mapEl = document.getElementById("map");
+      if (active) {
+        btn.textContent = "Cancelar selección en mapa";
+        btn.className = "inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow-sm";
+        hint.classList.remove("hidden");
+        mapEl.classList.add("picking-blockage");
+      } else {
+        btn.textContent = "Marcar calle bloqueada en mapa";
+        btn.className = "inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow-sm";
+        hint.classList.add("hidden");
+        mapEl.classList.remove("picking-blockage");
+      }
+    }
+
+    async function loadBlockages() {
+      blockageLayer.clearLayers();
+      const listEl = document.getElementById("blockagesList");
+      try {
+        const res = await fetch(`${BASE_URL}/api/v1/routes/blockages`, {
+          headers: getAuthHeaders()
+        });
+        if (!res.ok) return;
+        const blockages = await res.json();
+        listEl.innerHTML = "";
+        if (!blockages.length) {
+          listEl.innerHTML = `<li class="text-slate-400">Sin bloqueos viales activos.</li>`;
+          return;
+        }
+        blockages.forEach((b) => {
+          L.circle([b.latitude, b.longitude], {
+            radius: b.radius_m,
+            color: "#e11d48",
+            fillColor: "#f43f5e",
+            fillOpacity: 0.25,
+            weight: 2
+          })
+            .addTo(blockageLayer)
+            .bindPopup(`<b>Calle bloqueada</b><br>${b.label}<br>Radio: ${b.radius_m} m`);
+
+          const li = document.createElement("li");
+          li.className = "flex items-center justify-between gap-2 bg-rose-50/70 border border-rose-200 rounded-xl px-3 py-2";
+          li.innerHTML = `
+            <div class="min-w-0">
+              <p class="font-bold text-rose-900 truncate">${b.label}</p>
+              <p class="text-[11px] text-rose-700">${b.latitude.toFixed(5)}, ${b.longitude.toFixed(5)} · Radio ${b.radius_m} m</p>
+            </div>
+            <button type="button" class="remove-blockage-btn shrink-0 bg-white hover:bg-rose-100 text-rose-700 border border-rose-300 px-2.5 py-1 rounded-lg font-semibold transition">
+              Quitar
+            </button>`;
+          li.querySelector(".remove-blockage-btn").addEventListener("click", () => removeBlockage(b.id, b.label));
+          listEl.appendChild(li);
+        });
+      } catch (err) {
+        showToast(`No se pudieron cargar bloqueos viales: ${err.message}`, true);
+      }
+    }
+
+    async function createBlockageAt(lat, lng) {
+      const labelInput = document.getElementById("blockageLabelInput");
+      const radiusInput = document.getElementById("blockageRadiusInput");
+      let label = (labelInput.value || "").trim();
+      if (!label) {
+        label = window.prompt("Motivo del cierre vial:", "Obra / cierre de vía en Rímac") || "";
+        label = label.trim();
+      }
+      if (!label) {
+        setPickingMode(false);
+        return;
+      }
+      const radiusM = Math.min(400, Math.max(20, Number(radiusInput.value) || 80));
+      try {
+        const res = await fetch(`${BASE_URL}/api/v1/routes/blockages`, {
+          method: "POST",
+          headers: getAuthHeaders(true),
+          body: JSON.stringify({
+            label,
+            latitude: Number(lat.toFixed(6)),
+            longitude: Number(lng.toFixed(6)),
+            radius_m: radiusM
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Error HTTP ${res.status}`);
+        labelInput.value = "";
+        setPickingMode(false);
+        showToast(`Bloqueo "${data.label}" registrado. Recalculando ruta con desvío...`);
+        appendEventLog(`Calle bloqueada registrada: ${data.label} (${data.radius_m} m).`);
+        await loadBlockages();
+        await loadRoute(document.getElementById("modeSelect").value);
+      } catch (err) {
+        showToast(`Error al registrar bloqueo: ${err.message}`, true);
+      }
+    }
+
+    async function removeBlockage(id, label) {
+      try {
+        const res = await fetch(`${BASE_URL}/api/v1/routes/blockages/${id}`, {
+          method: "DELETE",
+          headers: getAuthHeaders()
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.detail || `Error HTTP ${res.status}`);
+        }
+        showToast(`Bloqueo "${label}" eliminado. Ruta recalculada.`);
+        appendEventLog(`Bloqueo vial retirado: ${label}.`);
+        await loadBlockages();
+        await loadRoute(document.getElementById("modeSelect").value);
+      } catch (err) {
+        showToast(`Error al retirar bloqueo: ${err.message}`, true);
+      }
     }
 
     async function markEmptied(code) {
@@ -223,7 +396,8 @@
       const sector = document.getElementById("sectorSelect").value;
       try {
         const res = await fetch(`${BASE_URL}/api/v1/drop-and-go/sectors/${encodeURIComponent(sector)}/announce-arrival`, {
-          method: "POST"
+          method: "POST",
+          headers: getAuthHeaders()
         });
         const data = await res.json();
         if (!res.ok) {
@@ -262,28 +436,46 @@
       return wrap;
     }
 
-    async function loadRoute(mode = "haversine") {
+    async function loadRoute(mode = "road") {
       routeLayer.clearLayers();
       markersByCode.clear();
 
       try {
-        const res = await fetch(`${BASE_URL}/api/v1/routes/optimal-daily?mode=${encodeURIComponent(mode)}`);
+        const res = await fetch(`${BASE_URL}/api/v1/routes/optimal-daily?mode=${encodeURIComponent(mode)}`, {
+          headers: getAuthHeaders()
+        });
         const data = await res.json();
         if (!res.ok) {
           throw new Error(data.detail || `Error HTTP ${res.status}`);
         }
 
         const modeLabels = {
-          haversine: "Ruta más cercana",
+          haversine: "Línea base geodésica",
           road: "Red vial urbana",
-          two_opt: "Optimizada sin cruces"
+          two_opt: "Optimizada sin cruces (2-Opt)"
         };
+        const sourceText = SOURCE_LABELS[data.routing_source] || data.routing_source || "Estándar";
+        document.getElementById("sourceBadge").textContent = `Fuente: ${sourceText}`;
         document.getElementById("summary").innerText =
-          `${modeLabels[mode] || "Ruta activa"} · Salida: Cochera Municipal del Rímac`;
+          `${modeLabels[mode] || "Ruta activa"} · Salida: Cochera Municipal del Rímac · Bloqueos activos: ${data.active_blockages_count || 0}`;
         document.getElementById("kpiStops").textContent = data.total_stops;
         document.getElementById("kpiDistance").textContent = `${data.total_distance_km} km`;
         document.getElementById("kpiMinutes").textContent = `${data.estimated_total_minutes} min`;
         document.getElementById("algoBadge").textContent = modeLabels[mode] || "Activa";
+
+        const savingsEl = document.getElementById("kpiSavings");
+        if (data.savings_vs_baseline_km && data.savings_vs_baseline_km > 0) {
+          savingsEl.textContent = `Ahorro: -${data.savings_vs_baseline_km} km vs base`;
+          savingsEl.classList.remove("hidden");
+        } else {
+          savingsEl.classList.add("hidden");
+        }
+
+        const avoided = data.avoided_blockages || [];
+        document.getElementById("kpiAvoided").textContent = avoided.length;
+        document.getElementById("kpiAvoidedText").textContent = avoided.length
+          ? avoided.join(", ")
+          : (data.active_blockages_count ? "Ninguno intercepta la ruta" : "Sin bloqueos en ruta");
 
         const depotIcon = L.divIcon({
           className: "",
@@ -306,9 +498,9 @@
           return;
         }
 
-        const coords = [DEPOT];
+        const fallbackCoords = [DEPOT];
         data.ordered_stops.forEach((stop) => {
-          coords.push([stop.latitude, stop.longitude]);
+          fallbackCoords.push([stop.latitude, stop.longitude]);
 
           const pinIcon = L.divIcon({
             className: "",
@@ -354,23 +546,40 @@
           listEl.appendChild(card);
         });
 
-        L.polyline(coords, { color: "#0f172a", weight: 4, opacity: 0.9 }).addTo(routeLayer);
-        const last = coords[coords.length - 1];
-        L.polyline([last, DEPOT], { color: "#64748b", weight: 2.5, dashArray: "6, 8", opacity: 0.75 }).addTo(routeLayer);
-        map.fitBounds(coords, { padding: [36, 36], maxZoom: 15 });
+        const mainGeometry = (data.route_geometry && data.route_geometry.length >= 2)
+          ? data.route_geometry
+          : fallbackCoords;
+        const style = STRATEGY_STYLES[mode] || STRATEGY_STYLES.road;
+        L.polyline(mainGeometry, style).addTo(routeLayer);
+
+        const returnGeometry = (data.return_geometry && data.return_geometry.length >= 2)
+          ? data.return_geometry
+          : [fallbackCoords[fallbackCoords.length - 1], DEPOT];
+        L.polyline(returnGeometry, { color: "#64748b", weight: 2.5, dashArray: "6, 8", opacity: 0.7 }).addTo(routeLayer);
+
+        map.fitBounds(mainGeometry, { padding: [36, 36], maxZoom: 15 });
       } catch (err) {
         showToast(`Error al cargar la ruta TSP: ${err.message}`, true);
       }
     }
+
+    map.on("click", (e) => {
+      if (!pickingBlockage) return;
+      createBlockageAt(e.latlng.lat, e.latlng.lng);
+    });
 
     document.getElementById("modeSelect").addEventListener("change", (e) => loadRoute(e.target.value));
     document.getElementById("refreshRouteBtn").addEventListener("click", () => {
       loadRoute(document.getElementById("modeSelect").value);
     });
     document.getElementById("announceBtn").addEventListener("click", announceSector);
+    document.getElementById("toggleBlockagePickBtn").addEventListener("click", () => {
+      setPickingMode(!pickingBlockage);
+    });
 
     renderDriverSession();
-    loadRoute();
+    loadBlockages();
+    loadRoute(document.getElementById("modeSelect").value);
   </script>
   <script src="assets/eco-shell.js"></script>
 </body>
