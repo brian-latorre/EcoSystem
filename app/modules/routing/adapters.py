@@ -296,6 +296,7 @@ class OpenRouteServiceAdapter(IExternalDistancePort):
         max_cache_size: int = 512,
     ):
         self.api_key = api_key
+        self._has_custom_client = client is not None
         self._client = client or OpenRouteServiceGeoJSONClient(
             api_key=api_key, timeout_seconds=timeout_seconds
         )
@@ -456,7 +457,30 @@ class OpenRouteServiceAdapter(IExternalDistancePort):
 
         result: Optional[Dict[str, Any]] = None
 
-        if _has_real_api_key(self.api_key):
+        if self._has_custom_client and hasattr(self._client, "fetch_route_metrics"):
+            try:
+                payload = self._client.fetch_route_metrics(
+                    [origin[1], origin[0]], [destination[1], destination[0]]
+                )
+                route0 = payload["routes"][0]
+                summary = route0["summary"]
+                raw_coords = route0.get("geometry", {}).get("coordinates", [])
+                geometry = _geojson_to_lat_lon(raw_coords) if raw_coords else [
+                    [origin[0], origin[1]],
+                    [destination[0], destination[1]],
+                ]
+                result = {
+                    "distance_km": round(float(summary["distance"]) / 1000.0, 3),
+                    "duration_min": round(float(summary.get("duration", 0.0)) / 60.0, 1),
+                    "geometry": geometry,
+                    "source": "ors_street_network",
+                    "detour_applied": False,
+                    "avoided_blockages": [],
+                }
+            except Exception:
+                result = None
+
+        if result is None and _has_real_api_key(self.api_key):
             try:
                 avoid_polygons = _build_avoid_polygons(avoid_zones) if avoid_zones else None
                 ors_route = self._client.fetch_directions(
