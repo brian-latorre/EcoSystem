@@ -151,7 +151,7 @@
           <p class="text-xs text-slate-500">Define un umbral propio por contenedor o deja el campo vacío para heredar el umbral global.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <input id="containerSearchInput" type="search" placeholder="Buscar por código, nombre o dirección..." class="w-64 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
+          <input id="containerSearchInput" type="search" placeholder="Buscar por código, nombre o dirección..." class="w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
           <button id="refreshContainersBtn" type="button" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-xl transition">
             Recargar Contenedores
           </button>
@@ -164,7 +164,7 @@
               <th class="px-3 py-2">Contenedor</th>
               <th class="px-3 py-2">Estado</th>
               <th class="px-3 py-2">Reportes</th>
-              <th class="px-3 py-2">Capacidad</th>
+              <th class="px-3 py-2 hidden md:table-cell">Capacidad</th>
               <th class="px-3 py-2">Umbral Efectivo</th>
               <th class="px-3 py-2 text-right">Calibrar Umbral</th>
             </tr>
@@ -215,8 +215,9 @@
 
     async function loadPolicies() {
       try {
-        const res = await fetch(`${GOV_API}/policies`);
+        const res = await fetch(`${GOV_API}/policies`, { headers: getAuthHeaders() });
         const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
 
         const thresh = (data.system_parameters || []).find(
           (p) => p.param_key === "DEFAULT_CONTAINER_REPORT_THRESHOLD"
@@ -430,7 +431,7 @@
       const listEl = document.getElementById("wasteReportsList");
       listEl.innerHTML = "";
       try {
-        const res = await fetch(`${REPORTS_API}/pending`);
+        const res = await fetch(`${REPORTS_API}/pending`, { headers: getAuthHeaders() });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const reports = await res.json();
         document.getElementById("kpiReports").textContent = reports.length;
@@ -474,7 +475,12 @@
 
           top.append(head, desc, addr, coords);
 
-          if (rep.photo_evidence_url && rep.photo_evidence_url.startsWith("data:image")) {
+          if (
+            rep.photo_evidence_url &&
+            (rep.photo_evidence_url.startsWith("data:image/") ||
+              rep.photo_evidence_url.startsWith("/static/") ||
+              rep.photo_evidence_url.startsWith("https://"))
+          ) {
             const img = document.createElement("img");
             img.src = rep.photo_evidence_url;
             img.alt = "Evidencia ciudadana";
@@ -553,7 +559,7 @@
         tdReports.textContent = String(c.current_reports_count ?? 0);
 
         const tdCapacity = document.createElement("td");
-        tdCapacity.className = "px-3 py-2 text-slate-600";
+        tdCapacity.className = "px-3 py-2 text-slate-600 hidden md:table-cell";
         tdCapacity.textContent = `${Number(c.capacity_kg || 0).toFixed(0)} kg`;
 
         const isCustom = c.report_threshold !== null && c.report_threshold !== undefined;

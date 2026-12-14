@@ -154,6 +154,10 @@ body > main {
     gap: 0.5rem;
   }
 
+  .eco-nav-side {
+    margin-left: auto;
+  }
+
   .eco-nav-links {
     order: 3;
     flex-basis: 100%;

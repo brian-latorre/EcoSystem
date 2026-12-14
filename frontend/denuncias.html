@@ -552,11 +552,25 @@
       return wrapper;
     }
 
+    function getAuthHeaders(withJson = false) {
+      const headers = withJson ? { "Content-Type": "application/json" } : {};
+      const rawUser = localStorage.getItem("ecosystem_user");
+      if (rawUser) {
+        try {
+          const parsedUser = JSON.parse(rawUser);
+          if (parsedUser.access_token) headers.Authorization = "Bearer " + parsedUser.access_token;
+        } catch (e) {}
+      }
+      return headers;
+    }
+
     async function loadReports() {
       const count = document.getElementById("reportCount");
 
       try {
-        const response = await fetch(API + "/pending");
+        const response = await fetch(API + "/pending", {
+          headers: getAuthHeaders()
+        });
 
         if (!response.ok) {
           throw new Error("HTTP " + response.status);
@@ -641,17 +655,9 @@
       submitBtn.textContent = "Enviando denuncia...";
 
       try {
-        const headers = { "Content-Type": "application/json" };
-        const rawUser = localStorage.getItem("ecosystem_user");
-        if (rawUser) {
-          try {
-            const parsedUser = JSON.parse(rawUser);
-            if (parsedUser.access_token) headers.Authorization = "Bearer " + parsedUser.access_token;
-          } catch (e) {}
-        }
         const response = await fetch(API + "/", {
           method: "POST",
-          headers: headers,
+          headers: getAuthHeaders(true),
           body: JSON.stringify(payload)
         });
 

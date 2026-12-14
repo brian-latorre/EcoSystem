@@ -230,7 +230,12 @@
       const time = new Date().toLocaleTimeString("es-PE", { hour12: false });
       const li = document.createElement("li");
       li.className = "flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100";
-      li.innerHTML = `<span class="font-mono text-[11px] font-semibold text-emerald-700">${time}</span><span>${text}</span>`;
+      const timeSpan = document.createElement("span");
+      timeSpan.className = "font-mono text-[11px] font-semibold text-emerald-700";
+      timeSpan.textContent = time;
+      const msgSpan = document.createElement("span");
+      msgSpan.textContent = text;
+      li.append(timeSpan, msgSpan);
       logEl.prepend(li);
     }
 
@@ -280,7 +285,10 @@
         const res = await fetch(`${BASE_URL}/api/v1/routes/blockages`, {
           headers: getAuthHeaders()
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || `Error HTTP ${res.status}`);
+        }
         const blockages = await res.json();
         listEl.innerHTML = "";
         if (!blockages.length) {
@@ -288,6 +296,15 @@
           return;
         }
         blockages.forEach((b) => {
+          const popupEl = document.createElement("div");
+          const popupTitle = document.createElement("strong");
+          popupTitle.textContent = "Calle bloqueada";
+          const popupLabel = document.createElement("p");
+          popupLabel.textContent = b.label;
+          const popupRadius = document.createElement("p");
+          popupRadius.textContent = `Radio: ${b.radius_m} m`;
+          popupEl.append(popupTitle, popupLabel, popupRadius);
+
           L.circle([b.latitude, b.longitude], {
             radius: b.radius_m,
             color: "#e11d48",
@@ -296,19 +313,28 @@
             weight: 2
           })
             .addTo(blockageLayer)
-            .bindPopup(`<b>Calle bloqueada</b><br>${b.label}<br>Radio: ${b.radius_m} m`);
+            .bindPopup(popupEl);
 
           const li = document.createElement("li");
           li.className = "flex items-center justify-between gap-2 bg-rose-50/70 border border-rose-200 rounded-xl px-3 py-2";
-          li.innerHTML = `
-            <div class="min-w-0">
-              <p class="font-bold text-rose-900 truncate">${b.label}</p>
-              <p class="text-[11px] text-rose-700">${b.latitude.toFixed(5)}, ${b.longitude.toFixed(5)} · Radio ${b.radius_m} m</p>
-            </div>
-            <button type="button" class="remove-blockage-btn shrink-0 bg-white hover:bg-rose-100 text-rose-700 border border-rose-300 px-2.5 py-1 rounded-lg font-semibold transition">
-              Quitar
-            </button>`;
-          li.querySelector(".remove-blockage-btn").addEventListener("click", () => removeBlockage(b.id, b.label));
+
+          const infoDiv = document.createElement("div");
+          infoDiv.className = "min-w-0";
+          const labelP = document.createElement("p");
+          labelP.className = "font-bold text-rose-900 truncate";
+          labelP.textContent = b.label;
+          const metaP = document.createElement("p");
+          metaP.className = "text-[11px] text-rose-700";
+          metaP.textContent = `${Number(b.latitude).toFixed(5)}, ${Number(b.longitude).toFixed(5)} · Radio ${b.radius_m} m`;
+          infoDiv.append(labelP, metaP);
+
+          const removeBtn = document.createElement("button");
+          removeBtn.type = "button";
+          removeBtn.className = "remove-blockage-btn shrink-0 bg-white hover:bg-rose-100 text-rose-700 border border-rose-300 px-2.5 py-1 rounded-lg font-semibold transition";
+          removeBtn.textContent = "Quitar";
+          removeBtn.addEventListener("click", () => removeBlockage(b.id, b.label));
+
+          li.append(infoDiv, removeBtn);
           listEl.appendChild(li);
         });
       } catch (err) {
