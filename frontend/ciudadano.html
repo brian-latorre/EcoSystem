@@ -445,12 +445,24 @@
 
       reportButton.disabled = true;
 
+      function getAuthHeaders(withJson = false) {
+        const headers = withJson ? { "Content-Type": "application/json" } : {};
+        const raw = localStorage.getItem("ecosystem_user");
+        if (raw) {
+          try {
+            const user = JSON.parse(raw);
+            if (user.access_token) headers.Authorization = `Bearer ${user.access_token}`;
+          } catch (e) {}
+        }
+        return headers;
+      }
+
       try {
         const response = await fetch(
           `${API}/${selectedContainer.id}/report-full`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: getAuthHeaders(true),
             body: JSON.stringify({ citizen_id: citizenId })
           }
         );
@@ -534,9 +546,17 @@
       dropGoButton.textContent = "Registrando bolsa...";
 
       try {
+        const headers = { "Content-Type": "application/json" };
+        const rawUser = localStorage.getItem("ecosystem_user");
+        if (rawUser) {
+          try {
+            const parsedUser = JSON.parse(rawUser);
+            if (parsedUser.access_token) headers.Authorization = `Bearer ${parsedUser.access_token}`;
+          } catch (e) {}
+        }
         const response = await fetch(`${DROP_GO_API}/requests`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify(payload)
         });
 

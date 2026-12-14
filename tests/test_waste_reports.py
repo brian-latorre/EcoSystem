@@ -9,6 +9,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 from app.core.config import get_settings
 from app.core.database import Base, get_db
+from app.modules.auth.security import create_access_token
 from app.modules.containers.models import DistrictBoundary
 from app.modules.waste_reports.models import AbandonedWasteReport
 from app.modules.waste_reports.router import router as waste_router
@@ -194,8 +195,12 @@ def test_resolve_waste_report(client, sample_report):
 
     report_id = create_response.json()["id"]
 
+    admin_headers = {
+        "Authorization": f"Bearer {create_access_token(1, 'ADMIN', 'admin@rimac.gob.pe')}"
+    }
     response = client.patch(
-        f"/api/v1/waste-reports/{report_id}/resolve"
+        f"/api/v1/waste-reports/{report_id}/resolve",
+        headers=admin_headers,
     )
 
     assert response.status_code == 200
@@ -212,8 +217,12 @@ def test_resolved_report_not_pending(client, sample_report):
 
     report_id = create_response.json()["id"]
 
+    admin_headers = {
+        "Authorization": f"Bearer {create_access_token(1, 'ADMIN', 'admin@rimac.gob.pe')}"
+    }
     resolve_response = client.patch(
-        f"/api/v1/waste-reports/{report_id}/resolve"
+        f"/api/v1/waste-reports/{report_id}/resolve",
+        headers=admin_headers,
     )
 
     assert resolve_response.status_code == 200

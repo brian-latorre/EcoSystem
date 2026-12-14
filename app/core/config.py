@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     OPENROUTESERVICE_API_KEY: str = "demo_key_protected_by_adapter"
     JWT_SECRET_KEY: str = "ecosystem_rimac_jwt_secret_2026"
     JWT_EXPIRE_MINUTES: int = 480
+    ENABLE_DEMO_SEED: bool = True
+    CORS_ORIGINS: str = "*"
 
     class Config:
         env_file = ".env"

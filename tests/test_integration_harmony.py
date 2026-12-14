@@ -2,6 +2,7 @@ from datetime import datetime
 from types import SimpleNamespace
 from fastapi.testclient import TestClient
 from app.main import app
+from app.modules.auth.security import create_access_token
 from app.modules.waste_reports.router import get_waste_report_service
 from app.modules.waste_reports.service import (
     InvalidWasteReportLocation,
@@ -115,14 +116,26 @@ def test_waste_reports_create_list_and_resolve_contract():
         assert pending_res.status_code == 200
         assert len(pending_res.json()) == 1
 
-        resolved_res = client.patch(f"/api/v1/waste-reports/{report_id}/resolve")
+        admin_headers = {
+            "Authorization": f"Bearer {create_access_token(1, 'ADMIN', 'admin@rimac.gob.pe')}"
+        }
+        resolved_res = client.patch(
+            f"/api/v1/waste-reports/{report_id}/resolve",
+            headers=admin_headers,
+        )
         assert resolved_res.status_code == 200
         assert resolved_res.json()["status"] == "ATENDIDA"
 
-        duplicate_resolve = client.patch(f"/api/v1/waste-reports/{report_id}/resolve")
+        duplicate_resolve = client.patch(
+            f"/api/v1/waste-reports/{report_id}/resolve",
+            headers=admin_headers,
+        )
         assert duplicate_resolve.status_code == 409
 
-        missing_resolve = client.patch("/api/v1/waste-reports/999/resolve")
+        missing_resolve = client.patch(
+            "/api/v1/waste-reports/999/resolve",
+            headers=admin_headers,
+        )
         assert missing_resolve.status_code == 404
 
         assert client.get("/api/v1/waste-reports/pending").json() == []

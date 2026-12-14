@@ -12,9 +12,9 @@
 
   const PAGES = [
     { file: "ciudadano.html", label: "Mapa y Reciclaje", roles: ["CIUDADANO"] },
-    { file: "denuncias.html", label: "Denuncias", roles: ["CIUDADANO", "ADMIN", "COORDINADOR", "SUPERVISOR"] },
-    { file: "conductor.html", label: "Hoja de Ruta", roles: ["CONDUCTOR", "ADMIN", "COORDINADOR", "SUPERVISOR"] },
-    { file: "operario.html", label: "Planta", roles: ["OPERARIO", "ADMIN", "COORDINADOR", "SUPERVISOR"] },
+    { file: "denuncias.html", label: "Denuncias", roles: ["CIUDADANO"] },
+    { file: "conductor.html", label: "Hoja de Ruta", roles: ["CONDUCTOR"] },
+    { file: "operario.html", label: "Planta", roles: ["OPERARIO"] },
     { file: "admin.html", label: "Panel Municipal", roles: ["ADMIN", "COORDINADOR", "SUPERVISOR"] }
   ];
 

@@ -1,3 +1,4 @@
+import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
@@ -8,12 +9,19 @@ from app.core.database import Base, engine, init_postgis_extension
 
 
 settings = get_settings()
+logger = logging.getLogger("ecosystem")
 app = FastAPI(title=settings.PROJECT_NAME, version="2.0.0-Sprint2")
 
 
+cors_origins = (
+    ["*"]
+    if settings.CORS_ORIGINS.strip() == "*"
+    else [origin.strip() for origin in settings.CORS_ORIGINS.split(",") if origin.strip()]
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -37,18 +45,31 @@ def on_startup():
                     "ALTER COLUMN photo_evidence_url TYPE TEXT;"
                 )
             )
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("No se pudo ejecutar migración 001 (photo_evidence_url): %s", exc)
     try:
-        from app.modules.auth.seed import run_seed as seed_auth
-        from app.modules.containers.seed import run_seed as seed_containers
-        from app.modules.governance.seed import run_seed as seed_governance
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE containers "
+                    "ADD COLUMN IF NOT EXISTS report_threshold INTEGER NULL;"
+                )
+            )
+    except Exception as exc:
+        logger.warning("No se pudo ejecutar migración 002 (report_threshold): %s", exc)
+    if settings.ENABLE_DEMO_SEED:
+        try:
+            from app.modules.auth.seed import run_seed as seed_auth
+            from app.modules.containers.seed import run_seed as seed_containers
+            from app.modules.governance.seed import run_seed as seed_governance
 
-        seed_auth()
-        seed_containers()
-        seed_governance()
-    except Exception:
-        pass
+            seed_auth()
+            seed_containers()
+            seed_governance()
+        except Exception as exc:
+            logger.error("Error ejecutando seeds de demostración: %s", exc)
+    else:
+        logger.info("ENABLE_DEMO_SEED=false: omitiendo seeds automáticos.")
 
 for mod in MODULES:
     try:
@@ -56,6 +77,11 @@ for mod in MODULES:
         app.include_router(module.router, prefix=settings.API_V1_STR)
     except (ImportError, AttributeError):
         pass
+
+
+@app.get("/health", tags=["Sistema"])
+def health_check():
+    return {"status": "ok"}
 
 
 @app.get("/", include_in_schema=False)

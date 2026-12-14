@@ -1,0 +1,1 @@
+ALTER TABLE containers ADD COLUMN IF NOT EXISTS report_threshold INTEGER NULL;

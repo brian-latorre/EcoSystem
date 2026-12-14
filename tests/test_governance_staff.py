@@ -4,7 +4,13 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from app.core.database import Base, get_db
 from app.main import app
+from app.modules.auth.security import create_access_token
 from app.modules.governance.repository import User
+
+
+def _admin_headers():
+    token = create_access_token(1, "ADMIN", "admin@rimac.gob.pe")
+    return {"Authorization": f"Bearer {token}"}
 
 
 def _build_test_client():
@@ -29,9 +35,11 @@ def _build_test_client():
 
 def test_register_and_list_operational_staff():
     client = _build_test_client()
+    headers = _admin_headers()
     try:
         res_driver = client.post(
             "/api/v1/governance/staff",
+            headers=headers,
             json={
                 "full_name": "Carlos Rojas",
                 "email": "carlos.conductor@rimac.gob.pe",
@@ -47,6 +55,7 @@ def test_register_and_list_operational_staff():
 
         res_operator = client.post(
             "/api/v1/governance/staff",
+            headers=headers,
             json={
                 "full_name": "Luis Perez",
                 "email": "luis.operario@rimac.gob.pe",
@@ -57,16 +66,24 @@ def test_register_and_list_operational_staff():
         )
         assert res_operator.status_code == 201
 
-        res_list = client.get("/api/v1/governance/staff")
+        res_list = client.get("/api/v1/governance/staff", headers=headers)
         assert res_list.status_code == 200
         roles = {item["role"] for item in res_list.json()}
         assert {"CONDUCTOR", "OPERARIO"}.issubset(roles)
+
+        assert client.get("/api/v1/governance/staff").status_code == 401
+        citizen_token = create_access_token(99, "CIUDADANO", "vecino@rimac.pe")
+        assert client.get(
+            "/api/v1/governance/staff",
+            headers={"Authorization": f"Bearer {citizen_token}"},
+        ).status_code == 403
     finally:
         app.dependency_overrides.clear()
 
 
 def test_duplicate_staff_email_returns_conflict_and_deactivate_works():
     client = _build_test_client()
+    headers = _admin_headers()
     try:
         payload = {
             "full_name": "Ana Torres",
@@ -75,17 +92,17 @@ def test_duplicate_staff_email_returns_conflict_and_deactivate_works():
             "role": "COORDINADOR",
             "zone_sector": "Alameda",
         }
-        created = client.post("/api/v1/governance/staff", json=payload)
+        created = client.post("/api/v1/governance/staff", headers=headers, json=payload)
         assert created.status_code == 201
         staff_id = created.json()["id"]
 
-        duplicate = client.post("/api/v1/governance/staff", json=payload)
+        duplicate = client.post("/api/v1/governance/staff", headers=headers, json=payload)
         assert duplicate.status_code == 409
 
-        deactivated = client.delete(f"/api/v1/governance/staff/{staff_id}")
+        deactivated = client.delete(f"/api/v1/governance/staff/{staff_id}", headers=headers)
         assert deactivated.status_code == 200
 
-        staff_list = client.get("/api/v1/governance/staff").json()
+        staff_list = client.get("/api/v1/governance/staff", headers=headers).json()
         target = next(s for s in staff_list if s["id"] == staff_id)
         assert target["is_active"] is False
     finally:

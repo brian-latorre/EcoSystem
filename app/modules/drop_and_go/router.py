@@ -11,6 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.modules.auth.dependencies import require_roles
+from app.modules.auth.models import UserRole
 from app.modules.drop_and_go.models import CitizenAlertNotification
 from app.modules.drop_and_go.schemas import (
     CitizenNotificationResponse,
@@ -55,6 +57,7 @@ def get_citizen_requests(
 def mark_container_emptied(
     container_code: str,
     db: Session = Depends(get_db),
+    _: dict = Depends(require_roles(UserRole.CONDUCTOR, UserRole.ADMIN, UserRole.SUPERVISOR)),
 ):
     subject = CollectionEventSubject()
     subject.attach(ContainerCounterResetObserver())
@@ -80,6 +83,7 @@ def mark_container_emptied(
 def announce_truck_arrival(
     zone_sector: str,
     db: Session = Depends(get_db),
+    _: dict = Depends(require_roles(UserRole.CONDUCTOR, UserRole.ADMIN, UserRole.SUPERVISOR)),
 ):
     subject = CollectionEventSubject()
     subject.attach(CitizenSectorAlertObserver())
