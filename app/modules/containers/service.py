@@ -1,9 +1,12 @@
+import logging
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.modules.containers.models import (Container, ContainerCitizenReport, ContainerFullEvent)
 from app.modules.governance.models import SystemParameterPolicy
+
+logger = logging.getLogger("ecosystem.containers")
 
 # Clase de servicio para manejar la lógica de reportes de contenedores
 class ContainerThresholdService:
@@ -28,8 +31,8 @@ class ContainerThresholdService:
                 )
                 if policy is not None and policy.param_value >= 1:
                     return int(policy.param_value)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("No se pudo leer umbral global de gobernanza: %s", exc)
         return self.settings.DEFAULT_CONTAINER_REPORT_THRESHOLD
 
     def update_container_threshold(

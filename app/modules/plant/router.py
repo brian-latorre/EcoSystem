@@ -25,6 +25,14 @@ router = APIRouter(
 )
 
 
+PLANT_ROLES = (
+    UserRole.OPERARIO,
+    UserRole.ADMIN,
+    UserRole.COORDINADOR,
+    UserRole.SUPERVISOR,
+)
+
+
 def get_plant_service(db: Session = Depends(get_db)) -> PlantService:
     return PlantService(PlantRepository(db))
 
@@ -40,12 +48,19 @@ def get_material_specs():
 
 
 @router.get("/packages/pending", response_model=List[PlantPackageLookupResponse])
-def list_pending_packages(service: PlantService = Depends(get_plant_service)):
+def list_pending_packages(
+    service: PlantService = Depends(get_plant_service),
+    _: dict = Depends(require_roles(*PLANT_ROLES)),
+):
     return service.list_pending_packages()
 
 
 @router.get("/packages/{package_code}", response_model=PlantPackageLookupResponse)
-def lookup_package(package_code: str, service: PlantService = Depends(get_plant_service)):
+def lookup_package(
+    package_code: str,
+    service: PlantService = Depends(get_plant_service),
+    _: dict = Depends(require_roles(*PLANT_ROLES)),
+):
     try:
         return service.lookup_package(package_code)
     except PackageNotFoundError as exc:
@@ -57,8 +72,10 @@ def process_package(
     package_code: str,
     payload: PlantProcessInput,
     service: PlantService = Depends(get_plant_service),
-    _: dict = Depends(require_roles(UserRole.OPERARIO, UserRole.ADMIN, UserRole.SUPERVISOR)),
+    current_user: dict = Depends(require_roles(*PLANT_ROLES)),
 ):
+    if current_user.get("role") == UserRole.OPERARIO.value:
+        payload = payload.model_copy(update={"operator_id": current_user["user_id"]})
     try:
         return service.process_package(package_code, payload)
     except PackageNotFoundError as exc:
@@ -70,5 +87,8 @@ def process_package(
 
 
 @router.get("/history", response_model=List[PlantHistoryItem])
-def get_processing_history(service: PlantService = Depends(get_plant_service)):
+def get_processing_history(
+    service: PlantService = Depends(get_plant_service),
+    _: dict = Depends(require_roles(*PLANT_ROLES)),
+):
     return service.list_recent_records()

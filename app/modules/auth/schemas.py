@@ -28,5 +28,6 @@ class LoginOutput(BaseModel):
     full_name: str
     role: UserRole
     eco_points: int
+    zone_sector: str = "Rímac Centro"
     access_token: str = ""
     token_type: str = "bearer"

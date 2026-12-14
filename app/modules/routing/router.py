@@ -2,6 +2,8 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.modules.auth.dependencies import require_roles
+from app.modules.auth.models import UserRole
 from app.modules.routing.repository import RoutingContainerRepository
 from app.modules.routing.schemas import (
     RoadBlockageCreate,
@@ -16,6 +18,13 @@ router = APIRouter(
     tags=["Motor de Enrutamiento TSP (HU-009 / HU-010)"],
 )
 
+ROUTING_ROLES = (
+    UserRole.CONDUCTOR,
+    UserRole.ADMIN,
+    UserRole.COORDINADOR,
+    UserRole.SUPERVISOR,
+)
+
 
 def get_routing_service(db: Session = Depends(get_db)) -> RoutingService:
     return RoutingService(RoutingContainerRepository(db))
@@ -25,6 +34,7 @@ def get_routing_service(db: Session = Depends(get_db)) -> RoutingService:
 def get_daily_optimal_route(
     mode: RoutingModeEnum = Query(RoutingModeEnum.HAVERSINE),
     service: RoutingService = Depends(get_routing_service),
+    _: dict = Depends(require_roles(*ROUTING_ROLES)),
 ):
     return service.compute_daily_route(mode)
 
@@ -32,6 +42,7 @@ def get_daily_optimal_route(
 @router.get("/blockages", response_model=List[RoadBlockageResponse])
 def list_active_road_blockages(
     service: RoutingService = Depends(get_routing_service),
+    _: dict = Depends(require_roles(*ROUTING_ROLES)),
 ):
     return service.list_active_blockages()
 
@@ -44,6 +55,7 @@ def list_active_road_blockages(
 def create_road_blockage(
     payload: RoadBlockageCreate,
     service: RoutingService = Depends(get_routing_service),
+    _: dict = Depends(require_roles(*ROUTING_ROLES)),
 ):
     return service.create_blockage(payload)
 
@@ -52,6 +64,7 @@ def create_road_blockage(
 def delete_road_blockage(
     blockage_id: int,
     service: RoutingService = Depends(get_routing_service),
+    _: dict = Depends(require_roles(*ROUTING_ROLES)),
 ):
     deactivated = service.deactivate_blockage(blockage_id)
     if deactivated is None:

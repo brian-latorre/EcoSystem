@@ -64,6 +64,7 @@ class AuthService:
             full_name=user.full_name,
             role=user_role,
             eco_points=user.eco_points_balance,
+            zone_sector=user.zone_sector,
             access_token=create_access_token(user.id, user_role.value, user.email),
             token_type="bearer",
         )
