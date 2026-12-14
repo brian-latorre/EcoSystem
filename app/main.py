@@ -10,7 +10,7 @@ from app.core.database import Base, engine, init_postgis_extension
 
 settings = get_settings()
 logger = logging.getLogger("ecosystem")
-app = FastAPI(title=settings.PROJECT_NAME, version="2.0.0-Sprint2")
+app = FastAPI(title=settings.PROJECT_NAME, version="3.0.0-Sprint3")
 
 
 cors_origins = (
@@ -57,6 +57,16 @@ def on_startup():
             )
     except Exception as exc:
         logger.warning("No se pudo ejecutar migración 002 (report_threshold): %s", exc)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_road_blockages_is_active "
+                    "ON road_blockages (is_active);"
+                )
+            )
+    except Exception as exc:
+        logger.warning("No se pudo ejecutar migración 003 (road_blockages index): %s", exc)
     if settings.ENABLE_DEMO_SEED:
         try:
             from app.modules.auth.seed import run_seed as seed_auth
