@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     MUNICIPAL_DEPOT_LAT: float = -12.0298
     MUNICIPAL_DEPOT_LON: float = -77.0285
     OPENROUTESERVICE_API_KEY: str = "demo_key_protected_by_adapter"
+    OSRM_BASE_URL: str = "https://router.project-osrm.org"
+    ROUTING_HTTP_TIMEOUT_SECONDS: float = 6.0
     JWT_SECRET_KEY: str = "ecosystem_rimac_jwt_secret_2026"
     JWT_EXPIRE_MINUTES: int = 480
     ENABLE_DEMO_SEED: bool = True
