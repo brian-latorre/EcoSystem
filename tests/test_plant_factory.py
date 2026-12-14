@@ -87,7 +87,7 @@ def test_plant_lookup_process_and_credit_points():
     client, citizen_id = _setup_in_memory_plant()
     headers = _operator_headers()
     try:
-        lookup = client.get("/api/v1/plant/packages/%23ECO-2026-AB12")
+        lookup = client.get("/api/v1/plant/packages/%23ECO-2026-AB12", headers=headers)
         assert lookup.status_code == 200
         assert lookup.json()["citizen_id"] == citizen_id
 
@@ -145,6 +145,6 @@ def test_plant_contaminated_package_awards_zero_points():
         assert data["citizen_new_balance"] == 10
         assert data["is_contaminated"] is True
         assert data["evaluator_used"] == "ContaminatedRejectedEvaluator"
-        assert client.get("/api/v1/plant/packages/NO-EXISTE").status_code == 404
+        assert client.get("/api/v1/plant/packages/NO-EXISTE", headers=headers).status_code == 404
     finally:
         app.dependency_overrides.clear()

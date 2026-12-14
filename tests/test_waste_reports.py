@@ -134,7 +134,10 @@ def clean_waste_reports():
 
 @pytest.fixture
 def client():
-    with TestClient(api_app) as test_client:
+    citizen_token = create_access_token(101, "CIUDADANO", "vecino101@rimac.pe")
+    with TestClient(
+        api_app, headers={"Authorization": f"Bearer {citizen_token}"}
+    ) as test_client:
         yield test_client
 
 

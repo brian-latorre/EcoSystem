@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base, get_db
+from app.modules.auth.security import create_access_token
 from app.modules.routing.adapters import (
     IExternalDistancePort,
     OSRMRoadRoutingClient,
@@ -277,8 +278,14 @@ def test_two_opt_tsp_strategy_geodesic_default_without_adapter():
     assert [s.sequence_order for s in opt_plan.ordered_stops] == [1, 2, 3, 4]
 
 
+def _driver_headers() -> Dict[str, str]:
+    token = create_access_token(2, "CONDUCTOR", "conductor@rimac.gob.pe")
+    return {"Authorization": f"Bearer {token}"}
+
+
 def test_blockage_crud_triggers_automatic_detour_and_cleans_up(monkeypatch):
     client, _ = _make_routing_test_app()
+    headers = _driver_headers()
 
     # Punto medio del tramo DEPOT (-12.0298, -77.0285) -> CONT-RIMAC-03 (-12.0271, -77.0315)
     blockage_lat = -12.02845
@@ -341,6 +348,7 @@ def test_blockage_crud_triggers_automatic_detour_and_cleans_up(monkeypatch):
 
     create_res = client.post(
         "/api/v1/routes/blockages",
+        headers=headers,
         json={
             "label": "Obra en Av. Alcázar cdra. 4",
             "latitude": blockage_lat,
@@ -353,22 +361,22 @@ def test_blockage_crud_triggers_automatic_detour_and_cleans_up(monkeypatch):
     blockage_id = created["id"]
     assert created["is_active"] is True
 
-    list_res = client.get("/api/v1/routes/blockages")
+    list_res = client.get("/api/v1/routes/blockages", headers=headers)
     assert list_res.status_code == 200
     assert len(list_res.json()) == 1
 
-    route_with_blockage = client.get("/api/v1/routes/optimal-daily?mode=road")
+    route_with_blockage = client.get("/api/v1/routes/optimal-daily?mode=road", headers=headers)
     assert route_with_blockage.status_code == 200
     plan_detour = route_with_blockage.json()
     assert plan_detour["active_blockages_count"] == 1
     assert "Obra en Av. Alcázar cdra. 4" in plan_detour["avoided_blockages"]
     assert plan_detour["routing_source"] == "osrm_street_network"
 
-    del_res = client.delete(f"/api/v1/routes/blockages/{blockage_id}")
+    del_res = client.delete(f"/api/v1/routes/blockages/{blockage_id}", headers=headers)
     assert del_res.status_code == 200
     assert del_res.json()["status"] == "deactivated"
 
-    route_after_delete = client.get("/api/v1/routes/optimal-daily?mode=road")
+    route_after_delete = client.get("/api/v1/routes/optimal-daily?mode=road", headers=headers)
     assert route_after_delete.status_code == 200
     plan_clean = route_after_delete.json()
     assert plan_clean["active_blockages_count"] == 0
@@ -377,6 +385,7 @@ def test_blockage_crud_triggers_automatic_detour_and_cleans_up(monkeypatch):
 
 def test_osrm_timeout_falls_back_gracefully_with_http_200(monkeypatch):
     client, _ = _make_routing_test_app()
+    headers = _driver_headers()
 
     orig_get = httpx.Client.get
 
@@ -387,7 +396,7 @@ def test_osrm_timeout_falls_back_gracefully_with_http_200(monkeypatch):
 
     monkeypatch.setattr(httpx.Client, "get", fake_timeout)
 
-    res = client.get("/api/v1/routes/optimal-daily?mode=road")
+    res = client.get("/api/v1/routes/optimal-daily?mode=road", headers=headers)
     assert res.status_code == 200
     body = res.json()
     assert body["routing_source"] == "fallback_estimated"

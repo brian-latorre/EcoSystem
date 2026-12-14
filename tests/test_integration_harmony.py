@@ -55,16 +55,21 @@ def test_all_module_routes_and_static_portal_are_mounted():
     for prefix in (
         "/api/v1/auth/login",
         "/api/v1/containers/",
+        "/api/v1/containers/{container_id}/threshold",
         "/api/v1/containers/flyweight-specs",
         "/api/v1/routes/optimal-daily",
+        "/api/v1/routes/blockages",
+        "/api/v1/routes/blockages/{blockage_id}",
         "/api/v1/drop-and-go/requests",
         "/api/v1/drop-and-go/notifications/{citizen_id}",
+        "/api/v1/governance/policies",
         "/api/v1/governance/staff",
         "/api/v1/waste-reports/pending",
         "/api/v1/waste-reports/{report_id}/resolve",
         "/api/v1/plant/material-specs",
         "/api/v1/plant/packages/pending",
         "/api/v1/plant/packages/{package_code}/process",
+        "/health",
     ):
         assert prefix in paths
 
@@ -85,8 +90,12 @@ def test_waste_reports_create_list_and_resolve_contract():
     app.dependency_overrides[get_waste_report_service] = lambda: service
     client = TestClient(app)
     try:
+        citizen_headers = {
+            "Authorization": f"Bearer {create_access_token(1, 'CIUDADANO', 'vecino@rimac.pe')}"
+        }
         invalid_res = client.post(
             "/api/v1/waste-reports/",
+            headers=citizen_headers,
             json={
                 "citizen_id": 1,
                 "description": "Basura fuera de rango",
@@ -100,6 +109,7 @@ def test_waste_reports_create_list_and_resolve_contract():
 
         created_res = client.post(
             "/api/v1/waste-reports/",
+            headers=citizen_headers,
             json={
                 "citizen_id": 1,
                 "description": "Desmonte en esquina",
@@ -112,7 +122,7 @@ def test_waste_reports_create_list_and_resolve_contract():
         assert created_res.status_code == 201
         report_id = created_res.json()["id"]
 
-        pending_res = client.get("/api/v1/waste-reports/pending")
+        pending_res = client.get("/api/v1/waste-reports/pending", headers=citizen_headers)
         assert pending_res.status_code == 200
         assert len(pending_res.json()) == 1
 
@@ -138,6 +148,6 @@ def test_waste_reports_create_list_and_resolve_contract():
         )
         assert missing_resolve.status_code == 404
 
-        assert client.get("/api/v1/waste-reports/pending").json() == []
+        assert client.get("/api/v1/waste-reports/pending", headers=admin_headers).json() == []
     finally:
         app.dependency_overrides.clear()
