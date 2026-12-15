@@ -26,7 +26,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-MODULES = ["auth", "containers", "routing", "drop_and_go", "governance", "waste_reports", "plant"]
+MODULES = ["auth", "containers", "routing", "drop_and_go", "governance", "waste_reports", "plant", "feedback"]
 
 @app.on_event("startup")
 def on_startup():
