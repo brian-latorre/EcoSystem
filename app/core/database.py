@@ -10,6 +10,8 @@ class Base(DeclarativeBase):
     pass
 
 def init_postgis_extension() -> None:
+    if engine.dialect.name != "postgresql":
+        return
     with engine.connect() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis;"))
         conn.commit()

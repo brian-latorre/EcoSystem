@@ -29,13 +29,14 @@ class AuthService:
     def register_citizen(
         self, payload: CitizenRegisterInput
     ) -> CitizenRegisterOutput:
-        if self._users.find_by_email(payload.email):
+        normalized_email = str(payload.email).strip().lower()
+        if self._users.find_by_email(normalized_email):
             raise EmailAlreadyRegisteredError
 
         user = self._users.save(
             User(
                 full_name=payload.full_name,
-                email=payload.email,
+                email=normalized_email,
                 password_hash=hash_password(payload.password),
                 role=UserRole.CIUDADANO,
                 zone_sector=payload.zone_sector,
@@ -49,8 +50,9 @@ class AuthService:
         )
 
     def login(self, payload: LoginInput) -> LoginOutput:
+        normalized_email = str(payload.email).strip().lower()
         user = self._users.find_by_credentials(
-            payload.email, hash_password(payload.password)
+            normalized_email, hash_password(payload.password)
         )
         if not user or not user.is_active:
             raise InvalidCredentialsError

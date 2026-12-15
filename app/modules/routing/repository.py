@@ -1,8 +1,11 @@
+import logging
 from typing import List, Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from app.modules.routing.models import RoadBlockage
 from app.modules.routing.strategies import GeoNode
+
+logger = logging.getLogger("ecosystem.routing")
 
 
 class RoutingContainerRepository:
@@ -23,7 +26,8 @@ class RoutingContainerRepository:
                 ]
             if total_containers > 0:
                 return []
-        except Exception:
+        except Exception as exc:
+            logger.warning("Fallo al consultar contenedores llenos en BD: %s", exc)
             self._db.rollback()
         return list(fallback_nodes)
 
@@ -35,7 +39,8 @@ class RoutingContainerRepository:
                 .order_by(RoadBlockage.created_at.desc(), RoadBlockage.id.desc())
             )
             return list(self._db.scalars(stmt).all())
-        except Exception:
+        except Exception as exc:
+            logger.warning("Fallo al consultar bloqueos viales en BD: %s", exc)
             self._db.rollback()
             return []
 

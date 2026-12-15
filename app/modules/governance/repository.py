@@ -119,8 +119,8 @@ class GovernanceStaffRepository:
 
     def deactivate_staff(self, user_id: int) -> bool:
         user = self.db.get(User, user_id)
-        if user:
-            user.is_active = False
-            self.db.commit()
-            return True
-        return False
+        if not user or user.role not in STAFF_ROLES or not user.is_active:
+            return False
+        user.is_active = False
+        self.db.commit()
+        return True
