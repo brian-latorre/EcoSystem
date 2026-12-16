@@ -125,6 +125,15 @@ class GovernanceStaffRepository:
         self.db.commit()
         return True
 
+    def activate_staff(self, user_id: int) -> bool:
+        user = self.db.get(User, user_id)
+        if not user or user.role not in STAFF_ROLES:
+            return False
+        if not user.is_active:
+            user.is_active = True
+            self.db.commit()
+        return True
+
 
 class GovernanceAnalyticsRepository:
     def __init__(self, db: Session):

@@ -111,3 +111,18 @@ def deactivate_staff_member(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(exc),
         ) from exc
+
+
+@router.patch("/staff/{user_id}/activate")
+def activate_staff_member(
+    user_id: int,
+    service: GovernanceService = Depends(get_governance_service),
+    _: dict = Depends(require_roles(*ADMIN_ONLY)),
+):
+    try:
+        return service.activate_staff(user_id)
+    except StaffNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc

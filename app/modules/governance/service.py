@@ -83,3 +83,11 @@ class GovernanceService:
             "status": "success",
             "message": f"Usuario {user_id} desactivado correctamente",
         }
+
+    def activate_staff(self, user_id: int) -> Dict[str, str]:
+        if not self._staff_repo.activate_staff(user_id):
+            raise StaffNotFoundError("Usuario no encontrado")
+        return {
+            "status": "success",
+            "message": f"Usuario {user_id} reactivado correctamente",
+        }

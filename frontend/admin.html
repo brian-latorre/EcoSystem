@@ -922,6 +922,13 @@
             btn.className = "bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-rose-700 border border-[#CBD5E1] hover:border-rose-300 px-2.5 py-1 rounded-md text-[11px] font-medium transition";
             btn.addEventListener("click", () => deactivateStaff(member.id, member.full_name));
             tdAction.appendChild(btn);
+          } else {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = "Reactivar";
+            btn.className = "bg-white hover:bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] hover:border-[#047857] px-2.5 py-1 rounded-md text-[11px] font-medium transition";
+            btn.addEventListener("click", () => activateStaff(member.id, member.full_name));
+            tdAction.appendChild(btn);
           }
 
           tr.append(tdInfo, tdRole, tdState, tdAction);
@@ -944,6 +951,21 @@
         await loadStaff();
       } catch (err) {
         showToast(`No se pudo desactivar el registro: ${err.message}`, true);
+      }
+    }
+
+    async function activateStaff(userId, fullName) {
+      try {
+        const res = await fetch(`${GOV_API}/staff/${userId}/activate`, {
+          method: "PATCH",
+          headers: getAuthHeaders()
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
+        showToast(`Personal ${fullName} reactivado correctamente.`);
+        await loadStaff();
+      } catch (err) {
+        showToast(`No se pudo reactivar el registro: ${err.message}`, true);
       }
     }
 
