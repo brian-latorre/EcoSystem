@@ -73,7 +73,7 @@ body:not(.eco-public-page) > footer {
 }
 
 .eco-nav-inner {
-  max-width: 1440px;
+  max-width: var(--eco-content-width);
   margin: 0 auto;
   min-height: 60px;
   padding: 0 1.5rem;
@@ -95,29 +95,34 @@ body:not(.eco-public-page) > footer {
   display: inline-flex;
   align-items: center;
   gap: 0.625rem;
-  font-weight: 600;
-  font-size: 0.9375rem;
-  letter-spacing: -0.01em;
-  color: var(--eco-ink);
   text-decoration: none;
   flex-shrink: 0;
 }
 
 .eco-nav-brand svg {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
   color: var(--eco-green);
   flex-shrink: 0;
 }
 
-.eco-nav-district {
+.eco-nav-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.eco-nav-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--eco-ink);
+}
+
+.eco-nav-subtitle {
   font-size: 0.75rem;
   font-weight: 500;
   color: var(--eco-muted);
-  background: var(--eco-subtle);
-  border: 1px solid var(--eco-line);
-  padding: 0.125rem 0.5rem;
-  border-radius: 6px;
 }
 
 .eco-nav-links {

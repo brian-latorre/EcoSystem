@@ -59,12 +59,16 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14z"></path>' +
       '<path d="M5 19c2-4 5-7 9-9"></path></svg>';
-    const label = document.createElement("span");
-    label.textContent = "EcoSystem";
-    const district = document.createElement("span");
-    district.className = "eco-nav-district";
-    district.textContent = "Rímac";
-    brand.append(label, district);
+    const textWrap = document.createElement("span");
+    textWrap.className = "eco-nav-brand-text";
+    const title = document.createElement("span");
+    title.className = "eco-nav-title";
+    title.textContent = "EcoSystem";
+    const subtitle = document.createElement("span");
+    subtitle.className = "eco-nav-subtitle";
+    subtitle.textContent = "Municipalidad del Rímac";
+    textWrap.append(title, subtitle);
+    brand.appendChild(textWrap);
     return brand;
   }
 
