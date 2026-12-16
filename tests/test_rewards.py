@@ -102,7 +102,7 @@ def test_catalog_listing_and_rbac_crud():
     try:
         public_res = client.get("/api/v1/rewards/catalog")
         assert public_res.status_code == 200
-        assert len(public_res.json()) == 5
+        assert len(public_res.json()) == len(INITIAL_REWARDS)
 
         new_payload = {
             "code": "REW-TEST-01",
