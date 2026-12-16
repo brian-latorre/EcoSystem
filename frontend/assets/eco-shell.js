@@ -44,17 +44,28 @@
     return Boolean(entry && entry.roles.includes(role));
   }
 
+  function getInitials(name) {
+    const parts = String(name || "EC").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "EC";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+
   function createBrand(user) {
     const brand = document.createElement("a");
     brand.className = "eco-nav-brand";
     brand.href = ROLE_HOME[user.role] || "index.html";
     brand.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14z"></path>' +
-      '<path d="M5 19c2-4 5-7 9-9"></path></svg>';
+      '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+      '<rect x="2" y="2" width="20" height="20" rx="4" fill="#047857"></rect>' +
+      '<path d="M7 8H17M7 12H14M7 16H17" stroke="#FFFFFF" stroke-width="2" stroke-linecap="square"></path>' +
+      "</svg>";
     const label = document.createElement("span");
     label.textContent = "EcoSystem";
-    brand.appendChild(label);
+    const district = document.createElement("span");
+    district.className = "eco-nav-district";
+    district.textContent = "Rímac";
+    brand.append(label, district);
     return brand;
   }
 
@@ -71,15 +82,41 @@
     return wrapper;
   }
 
+  function createReportButton() {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "eco-nav-report";
+    btn.setAttribute("data-eco-feedback-trigger", "true");
+    btn.setAttribute("aria-label", "Reportar problema");
+    btn.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>' +
+      '<line x1="4" y1="22" x2="4" y2="15"></line></svg>';
+    const text = document.createElement("span");
+    text.textContent = "Reportar problema";
+    btn.appendChild(text);
+    return btn;
+  }
+
   function createSide(user) {
     const side = document.createElement("div");
     side.className = "eco-nav-side";
 
+    side.appendChild(createReportButton());
+
     const chip = document.createElement("span");
     chip.className = "eco-nav-session";
-    chip.textContent = user.role === "CIUDADANO"
+    const avatar = document.createElement("span");
+    avatar.className = "eco-nav-avatar";
+    avatar.setAttribute("aria-hidden", "true");
+    avatar.textContent = getInitials(user.full_name);
+
+    const sessionText = document.createElement("span");
+    sessionText.className = "eco-nav-session-text";
+    sessionText.textContent = user.role === "CIUDADANO"
       ? user.full_name
       : user.full_name + " · " + user.role;
+    chip.append(avatar, sessionText);
     side.appendChild(chip);
 
     const logout = document.createElement("button");
@@ -101,14 +138,21 @@
     const nav = document.createElement("nav");
     nav.className = "eco-nav";
     nav.setAttribute("aria-label", "Navegación principal");
-    nav.appendChild(createBrand(user));
-    nav.appendChild(createLinks(user));
-    nav.appendChild(createSide(user));
+
+    const inner = document.createElement("div");
+    inner.className = "eco-nav-inner";
+
+    const left = document.createElement("div");
+    left.className = "eco-nav-left";
+    left.append(createBrand(user), createLinks(user));
+
+    inner.append(left, createSide(user));
+    nav.appendChild(inner);
     document.body.insertBefore(nav, document.body.firstChild);
   }
 
   function mountFeedbackWidget() {
-    if (document.querySelector(".eco-uat-trigger")) return;
+    if (document.querySelector(".eco-fb-backdrop")) return;
 
     const sessionUser = readSession();
     const defaultRole =
@@ -118,51 +162,44 @@
           ? "ADMIN"
           : "GENERAL";
 
-    const trigger = document.createElement("button");
-    trigger.type = "button";
-    trigger.className = "eco-uat-trigger";
-    trigger.setAttribute("aria-label", "Reportar incidencia o apreciación UAT");
-    trigger.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
-    const triggerText = document.createElement("span");
-    triggerText.textContent = "Reportar incidencia";
-    trigger.appendChild(triggerText);
-
     const backdrop = document.createElement("div");
-    backdrop.className = "eco-uat-backdrop";
+    backdrop.className = "eco-fb-backdrop";
     backdrop.setAttribute("role", "dialog");
     backdrop.setAttribute("aria-modal", "true");
-    backdrop.setAttribute("aria-labelledby", "ecoUatTitle");
+    backdrop.setAttribute("aria-labelledby", "ecoFeedbackTitle");
 
     const modal = document.createElement("div");
-    modal.className = "eco-uat-modal";
+    modal.className = "eco-fb-modal";
 
     const head = document.createElement("div");
-    head.className = "eco-uat-head";
+    head.className = "eco-fb-head";
     const headText = document.createElement("div");
     const title = document.createElement("h2");
-    title.id = "ecoUatTitle";
-    title.className = "eco-uat-title";
-    title.textContent = "Reportar incidencia o apreciación";
+    title.id = "ecoFeedbackTitle";
+    title.className = "eco-fb-title";
+    title.textContent = "Reportar problema";
     const sub = document.createElement("p");
-    sub.className = "eco-uat-sub";
-    sub.textContent = "Registro UAT en vivo para evaluación del sistema.";
+    sub.className = "eco-fb-sub";
+    sub.textContent = "Cuéntanos si encontraste un fallo o tienes una sugerencia sobre la plataforma.";
     headText.append(title, sub);
 
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
-    closeBtn.className = "eco-uat-close";
-    closeBtn.textContent = "Cerrar";
+    closeBtn.className = "eco-fb-close";
+    closeBtn.setAttribute("aria-label", "Cerrar");
+    closeBtn.textContent = "×";
     head.append(headText, closeBtn);
 
     const form = document.createElement("form");
-    form.className = "eco-uat-form";
+    form.className = "eco-fb-form";
+
+    const body = document.createElement("div");
+    body.className = "eco-fb-body";
 
     function makeField(labelText, control) {
       const wrap = document.createElement("div");
       const lbl = document.createElement("label");
-      lbl.className = "eco-uat-label";
+      lbl.className = "eco-fb-label";
       lbl.textContent = labelText;
       wrap.append(lbl, control);
       return wrap;
@@ -170,7 +207,7 @@
 
     function makeSelect(options, selectedValue) {
       const sel = document.createElement("select");
-      sel.className = "eco-uat-select";
+      sel.className = "eco-fb-select";
       options.forEach(([val, text]) => {
         const opt = document.createElement("option");
         opt.value = val;
@@ -187,7 +224,7 @@
     nameInput.minLength = 2;
     nameInput.maxLength = 100;
     nameInput.placeholder = "Tu nombre";
-    nameInput.className = "eco-uat-input";
+    nameInput.className = "eco-fb-input";
     if (sessionUser && sessionUser.full_name) {
       nameInput.value = sessionUser.full_name;
     }
@@ -196,11 +233,11 @@
     teamInput.type = "text";
     teamInput.maxLength = 80;
     teamInput.placeholder = "Opcional (ej. Grupo 2)";
-    teamInput.className = "eco-uat-input";
+    teamInput.className = "eco-fb-input";
 
     const row1 = document.createElement("div");
-    row1.className = "eco-uat-row";
-    row1.append(makeField("Evaluador", nameInput), makeField("Equipo", teamInput));
+    row1.className = "eco-fb-row";
+    row1.append(makeField("Nombre", nameInput), makeField("Equipo", teamInput));
 
     const roleSelect = makeSelect(
       [
@@ -215,15 +252,15 @@
 
     const catSelect = makeSelect(
       [
-        ["BUG", "Bug / Fallo"],
-        ["MEJORA_UX", "Mejora UX"],
-        ["APRECIACION", "Apreciación"]
+        ["BUG", "Fallo o error"],
+        ["MEJORA_UX", "Sugerencia de mejora"],
+        ["APRECIACION", "Comentario positivo"]
       ],
       "BUG"
     );
 
     const row2 = document.createElement("div");
-    row2.className = "eco-uat-row";
+    row2.className = "eco-fb-row";
     row2.append(makeField("Rol probado", roleSelect), makeField("Categoría", catSelect));
 
     const ratingSelect = makeSelect(
@@ -243,36 +280,42 @@
     moduleInput.minLength = 2;
     moduleInput.maxLength = 60;
     moduleInput.value = current.replace(".html", "") || "general";
-    moduleInput.className = "eco-uat-input";
+    moduleInput.className = "eco-fb-input";
 
     const row3 = document.createElement("div");
-    row3.className = "eco-uat-row";
-    row3.append(makeField("Calificación", ratingSelect), makeField("Módulo / Vista", moduleInput));
+    row3.className = "eco-fb-row";
+    row3.append(makeField("Calificación", ratingSelect), makeField("Vista / módulo", moduleInput));
 
     const descInput = document.createElement("textarea");
     descInput.required = true;
     descInput.minLength = 5;
     descInput.maxLength = 500;
-    descInput.placeholder = "Describe qué probaste, el resultado esperado o la incidencia observada...";
-    descInput.className = "eco-uat-textarea";
+    descInput.placeholder = "Describe lo ocurrido o tu sugerencia...";
+    descInput.className = "eco-fb-textarea";
 
     const msgBox = document.createElement("div");
-    msgBox.className = "eco-uat-msg";
+    msgBox.className = "eco-fb-msg";
 
-    const actions = document.createElement("div");
-    actions.className = "eco-uat-actions";
+    body.append(row1, row2, row3, makeField("Detalle", descInput), msgBox);
+
+    const footer = document.createElement("div");
+    footer.className = "eco-fb-footer";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "eco-fb-cancel";
+    cancelBtn.textContent = "Cancelar";
     const submitBtn = document.createElement("button");
     submitBtn.type = "submit";
-    submitBtn.className = "eco-uat-submit";
+    submitBtn.className = "eco-fb-submit";
     submitBtn.textContent = "Enviar reporte";
-    actions.appendChild(submitBtn);
+    footer.append(cancelBtn, submitBtn);
 
-    form.append(row1, row2, row3, makeField("Detalle", descInput), msgBox, actions);
+    form.append(body, footer);
     modal.append(head, form);
     backdrop.appendChild(modal);
 
     function openModal() {
-      msgBox.className = "eco-uat-msg";
+      msgBox.className = "eco-fb-msg";
       msgBox.textContent = "";
       backdrop.classList.add("is-open");
     }
@@ -281,17 +324,27 @@
       backdrop.classList.remove("is-open");
     }
 
-    trigger.addEventListener("click", openModal);
+    window.openEcoFeedbackModal = openModal;
+
     closeBtn.addEventListener("click", closeModal);
+    cancelBtn.addEventListener("click", closeModal);
     backdrop.addEventListener("click", (ev) => {
       if (ev.target === backdrop) closeModal();
+    });
+
+    document.addEventListener("click", (ev) => {
+      const trigger = ev.target && ev.target.closest ? ev.target.closest("[data-eco-feedback-trigger]") : null;
+      if (trigger) {
+        ev.preventDefault();
+        openModal();
+      }
     });
 
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       submitBtn.disabled = true;
       submitBtn.textContent = "Enviando...";
-      msgBox.className = "eco-uat-msg";
+      msgBox.className = "eco-fb-msg";
       try {
         const res = await fetch(baseUrl + "/api/v1/feedback", {
           method: "POST",
@@ -314,26 +367,44 @@
           throw new Error(detail);
         }
         msgBox.textContent = "Reporte #" + data.id + " registrado correctamente.";
-        msgBox.className = "eco-uat-msg is-ok";
+        msgBox.className = "eco-fb-msg is-ok";
         descInput.value = "";
-        if (typeof window.loadUatFeedback === "function") {
+        if (typeof window.loadFeedbackReports === "function") {
+          window.loadFeedbackReports();
+        } else if (typeof window.loadUatFeedback === "function") {
           window.loadUatFeedback();
         }
       } catch (err) {
         msgBox.textContent = "No se pudo enviar: " + err.message;
-        msgBox.className = "eco-uat-msg is-err";
+        msgBox.className = "eco-fb-msg is-err";
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = "Enviar reporte";
       }
     });
 
-    document.body.append(trigger, backdrop);
+    document.body.appendChild(backdrop);
+
+    if (!document.querySelector("[data-eco-feedback-trigger]")) {
+      const floatBtn = document.createElement("button");
+      floatBtn.type = "button";
+      floatBtn.className = "eco-fb-float";
+      floatBtn.setAttribute("data-eco-feedback-trigger", "true");
+      floatBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>' +
+        '<line x1="4" y1="22" x2="4" y2="15"></line></svg>';
+      const span = document.createElement("span");
+      span.textContent = "Reportar problema";
+      floatBtn.appendChild(span);
+      document.body.appendChild(floatBtn);
+    }
   }
 
-  mountFeedbackWidget();
-
-  if (PUBLIC_PAGES.includes(current)) return;
+  if (PUBLIC_PAGES.includes(current)) {
+    mountFeedbackWidget();
+    return;
+  }
 
   const user = readSession();
   if (!user || !user.access_token) {
@@ -358,4 +429,5 @@
     .catch(() => {});
 
   mountNav(user);
+  mountFeedbackWidget();
 })();

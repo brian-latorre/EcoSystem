@@ -3,105 +3,176 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>EcoSystem - Reciclaje Urbano Rímac</title>
+  <title>EcoSystem Rímac — Acceso Ciudadano</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/eco-shell.css">
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex items-center justify-center p-4 md:p-8">
-  <main class="w-full max-w-4xl space-y-6">
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-      <section class="space-y-4">
-        <div class="inline-flex items-center gap-2 text-emerald-700">
-          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14z"></path>
-            <path d="M5 19c2-4 5-7 9-9"></path>
+<body class="eco-public-page bg-[#F1F5F9] text-[#0F172A] antialiased">
+  <div class="min-h-screen flex flex-col justify-between bg-[#F1F5F9]">
+    <header class="h-[60px] bg-white border-b border-[#E2E8F0]">
+      <div class="max-w-[1280px] mx-auto h-full px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0">
+            <rect x="2" y="2" width="20" height="20" rx="4" fill="#047857"></rect>
+            <path d="M7 8H17M7 12H14M7 16H17" stroke="#FFFFFF" stroke-width="2" stroke-linecap="square"></path>
           </svg>
-          <span class="text-xs font-bold tracking-wider uppercase">Municipalidad Distrital del Rímac</span>
-        </div>
-        <h1 class="text-4xl font-extrabold text-slate-900 tracking-tight">EcoSystem</h1>
-        <p class="text-sm text-slate-600 leading-relaxed">
-          Plataforma vecinal de reciclaje y fiscalización ambiental para el distrito del Rímac.
-        </p>
-        <ul class="space-y-2 text-sm text-slate-600">
-          <li class="flex items-center gap-2.5">
-            <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
-            Consulta puntos de reciclaje y disponibilidad en el mapa.
-          </li>
-          <li class="flex items-center gap-2.5">
-            <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
-            Registra bolsas Drop &amp; Go y recibe alertas de recolección.
-          </li>
-          <li class="flex items-center gap-2.5">
-            <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
-            Reporta puntos críticos de residuos en la vía pública.
-          </li>
-        </ul>
-      </section>
-
-      <section class="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
-        <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
-          <button id="tabLogin" type="button" class="py-2 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition">
-            Iniciar sesión
-          </button>
-          <button id="tabRegister" type="button" class="py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition">
-            Crear cuenta
-          </button>
+          <span class="text-[15px] font-semibold text-[#0F172A] tracking-tight">EcoSystem</span>
+          <span class="text-xs font-medium text-[#475569] bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 rounded-[6px]">Municipalidad del Rímac</span>
         </div>
 
-        <form id="loginForm" class="space-y-4">
-          <div>
-            <label for="loginEmail" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Correo electrónico</label>
-            <input id="loginEmail" type="email" required placeholder="tu.correo@gmail.com" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm">
-          </div>
-          <div>
-            <label for="loginPassword" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Contraseña</label>
-            <input id="loginPassword" type="password" required placeholder="••••••••" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm">
-          </div>
-          <button id="loginSubmitBtn" type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-bold text-sm transition">
-            Ingresar
+        <div class="flex items-center gap-3">
+          <button type="button" data-eco-feedback-trigger="true" class="inline-flex items-center gap-1.5 rounded-[6px] text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-medium transition-colors">
+            <svg class="w-4 h-4 text-[#047857]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+              <line x1="4" y1="22" x2="4" y2="15"></line>
+            </svg>
+            <span>Reportar problema</span>
           </button>
-        </form>
+          <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-[#0F172A] bg-[#ECFDF5] border border-[#E2E8F0] px-2.5 py-1 rounded-[6px]">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#059669]" aria-hidden="true"></span>
+            <span>Servicio activo · Rímac</span>
+          </span>
+        </div>
+      </div>
+    </header>
 
-        <form id="registerForm" class="hidden space-y-4">
-          <div>
-            <label for="regName" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nombre completo</label>
-            <input id="regName" type="text" required placeholder="Juan Perez" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm">
+    <main class="flex-1 flex items-center justify-center px-6 py-10">
+      <div class="w-full max-w-[1200px] grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <section aria-labelledby="hero-title" class="lg:col-span-7 flex flex-col gap-6">
+          <div class="flex flex-col gap-3">
+            <span class="inline-flex w-fit items-center gap-2 rounded-[6px] bg-[#ECFDF5] text-[#065F46] border border-[#E2E8F0] px-3 py-1 text-xs font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#047857]" aria-hidden="true"></span>
+              <span>Gestión ambiental vecinal</span>
+            </span>
+
+            <h1 id="hero-title" class="text-3xl sm:text-5xl font-bold tracking-tight text-[#0F172A] leading-tight">
+              Reciclaje y limpieza urbana en tiempo real.
+            </h1>
+
+            <p class="text-[15px] text-[#475569] max-w-xl leading-relaxed">
+              Consulta puntos de acopio disponibles, registra bolsas Drop &amp; Go y reporta residuos en la vía pública del Rímac.
+            </p>
           </div>
-          <div>
-            <label for="regEmail" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Correo electrónico</label>
-            <input id="regEmail" type="email" required placeholder="juan.perez@gmail.com" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm">
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <article class="bg-white border border-[#E2E8F0] rounded-[8px] p-4 flex flex-col gap-1">
+              <span class="text-lg font-bold text-[#047857]">Mapa en vivo</span>
+              <h2 class="text-sm font-semibold text-[#0F172A]">Puntos de acopio</h2>
+            </article>
+
+            <article class="bg-white border border-[#E2E8F0] rounded-[8px] p-4 flex flex-col gap-1">
+              <span class="text-lg font-bold text-[#047857]">Drop &amp; Go</span>
+              <h2 class="text-sm font-semibold text-[#0F172A]">Puntos por reciclar</h2>
+            </article>
+
+            <article class="bg-white border border-[#E2E8F0] rounded-[8px] p-4 flex flex-col gap-1">
+              <span class="text-lg font-bold text-[#047857]">Vía pública</span>
+              <h2 class="text-sm font-semibold text-[#0F172A]">Reportes vecinales</h2>
+            </article>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label for="regPassword" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Contraseña</label>
-              <input id="regPassword" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm">
+
+          <div class="bg-white border border-[#E2E8F0] rounded-[8px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+              <div class="w-10 h-10 rounded-[6px] bg-[#047857] text-white flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14z"></path>
+                  <path d="M5 19c2-4 5-7 9-9"></path>
+                </svg>
+              </div>
+              <div class="flex flex-col">
+                <span class="text-[15px] font-semibold text-[#0F172A]">Red Distrital Rímac</span>
+                <span class="text-[13px] text-[#475569]">Rímac Centro · Alameda de los Descalzos · Av. Alcázar · Caquetá</span>
+              </div>
             </div>
-            <div>
-              <label for="regSector" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Sector del Rímac</label>
-              <select id="regSector" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm">
-                <option value="Rímac Centro">Rímac Centro</option>
-                <option value="Alameda de los Descalzos">Alameda de los Descalzos</option>
-                <option value="Av. Alcázar">Av. Alcázar</option>
-                <option value="Caquetá">Caquetá</option>
-              </select>
+
+            <span class="inline-flex items-center gap-1.5 rounded-[6px] bg-[#ECFDF5] border border-[#E2E8F0] text-[#0F172A] px-2.5 py-1 text-xs font-medium shrink-0 self-start sm:self-center">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#059669]" aria-hidden="true"></span>
+              <span>En línea</span>
+            </span>
+          </div>
+        </section>
+
+        <section aria-label="Acceso ciudadano" class="lg:col-span-5">
+          <div class="bg-white border border-[#E2E8F0] rounded-[8px] overflow-hidden">
+            <div class="grid grid-cols-2 border-b border-[#E2E8F0] bg-[#F8FAFC]">
+              <button id="tabLogin" type="button" class="py-3.5 px-4 text-[13px] font-semibold text-[#0F172A] bg-white border-b-2 border-[#047857] transition-colors">
+                Iniciar sesión
+              </button>
+              <button id="tabRegister" type="button" class="py-3.5 px-4 text-[13px] font-medium text-[#475569] hover:text-[#0F172A] border-b-2 border-transparent transition-colors">
+                Crear cuenta
+              </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+              <form id="loginForm" class="space-y-4">
+                <h2 class="text-[18px] font-semibold text-[#0F172A]">Ingresar al portal</h2>
+
+                <div class="space-y-1.5">
+                  <label for="loginEmail" class="block text-[13px] font-medium text-[#0F172A]">Correo electrónico</label>
+                  <input id="loginEmail" type="email" required autocomplete="email" placeholder="vecino@correo.pe" class="w-full rounded-[6px] bg-white border border-[#E2E8F0] px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#047857] focus:ring-1 focus:ring-[#047857] focus:outline-none">
+                </div>
+
+                <div class="space-y-1.5">
+                  <label for="loginPassword" class="block text-[13px] font-medium text-[#0F172A]">Contraseña</label>
+                  <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Ingresa tu contraseña" class="w-full rounded-[6px] bg-white border border-[#E2E8F0] px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#047857] focus:ring-1 focus:ring-[#047857] focus:outline-none">
+                </div>
+
+                <button id="loginSubmitBtn" type="submit" class="w-full rounded-[6px] bg-[#047857] hover:bg-[#065F46] text-white px-4 py-2.5 text-sm font-medium transition-colors">
+                  Ingresar
+                </button>
+              </form>
+
+              <form id="registerForm" class="hidden space-y-4">
+                <h2 class="text-[18px] font-semibold text-[#0F172A]">Registro vecinal</h2>
+
+                <div class="space-y-1.5">
+                  <label for="regName" class="block text-[13px] font-medium text-[#0F172A]">Nombre completo</label>
+                  <input id="regName" type="text" required autocomplete="name" placeholder="Juan Pérez" class="w-full rounded-[6px] bg-white border border-[#E2E8F0] px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#047857] focus:ring-1 focus:ring-[#047857] focus:outline-none">
+                </div>
+
+                <div class="space-y-1.5">
+                  <label for="regEmail" class="block text-[13px] font-medium text-[#0F172A]">Correo electrónico</label>
+                  <input id="regEmail" type="email" required autocomplete="email" placeholder="juan.perez@correo.pe" class="w-full rounded-[6px] bg-white border border-[#E2E8F0] px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#047857] focus:ring-1 focus:ring-[#047857] focus:outline-none">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div class="space-y-1.5">
+                    <label for="regPassword" class="block text-[13px] font-medium text-[#0F172A]">Contraseña</label>
+                    <input id="regPassword" type="password" required minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" class="w-full rounded-[6px] bg-white border border-[#E2E8F0] px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#047857] focus:ring-1 focus:ring-[#047857] focus:outline-none">
+                  </div>
+                  <div class="space-y-1.5">
+                    <label for="regSector" class="block text-[13px] font-medium text-[#0F172A]">Sector del Rímac</label>
+                    <select id="regSector" class="w-full rounded-[6px] bg-white border border-[#E2E8F0] px-3 py-2 text-sm text-[#0F172A] focus:border-[#047857] focus:ring-1 focus:ring-[#047857] focus:outline-none">
+                      <option value="Rímac Centro">Rímac Centro</option>
+                      <option value="Alameda de los Descalzos">Alameda de los Descalzos</option>
+                      <option value="Av. Alcázar">Av. Alcázar</option>
+                      <option value="Caquetá">Caquetá</option>
+                    </select>
+                  </div>
+                </div>
+
+                <button id="regSubmitBtn" type="submit" class="w-full rounded-[6px] bg-[#047857] hover:bg-[#065F46] text-white px-4 py-2.5 text-sm font-medium transition-colors">
+                  Crear cuenta vecinal
+                </button>
+              </form>
+
+              <div id="authMsg" class="hidden p-3 rounded-[6px] text-[13px] font-medium"></div>
             </div>
           </div>
-          <button id="regSubmitBtn" type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white py-3 rounded-xl font-bold text-sm transition">
-            Crear cuenta vecinal
-          </button>
-        </form>
+        </section>
+      </div>
+    </main>
 
-        <div id="authMsg" class="hidden p-3 rounded-xl text-sm font-medium"></div>
-      </section>
-    </div>
-
-    <footer class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pt-2">
-      <span>Municipalidad Distrital del Rímac · Servicio Vecinal</span>
-      <a href="acceso-personal.html" class="font-semibold text-slate-600 hover:text-emerald-700 transition">
-        Acceso para personal municipal
-      </a>
+    <footer class="border-t border-[#E2E8F0] bg-white py-4 px-6">
+      <div class="max-w-[1280px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-[13px] text-[#475569]">
+        <span>Municipalidad Distrital del Rímac — Gestión Ambiental</span>
+        <a href="acceso-personal.html" class="text-xs font-medium text-[#475569] hover:text-[#047857] underline underline-offset-2 transition-colors">
+          Acceso para personal municipal
+        </a>
+      </div>
     </footer>
-  </main>
+  </div>
 
   <script>
     const BASE_URL = window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
@@ -128,23 +199,22 @@
     const registerForm = document.getElementById("registerForm");
     const authMsg = document.getElementById("authMsg");
 
+    const ACTIVE_TAB = "py-3.5 px-4 text-[13px] font-semibold text-[#0F172A] bg-white border-b-2 border-[#047857] transition-colors";
+    const INACTIVE_TAB = "py-3.5 px-4 text-[13px] font-medium text-[#475569] hover:text-[#0F172A] border-b-2 border-transparent transition-colors";
+
     function showMsg(text, isError = false) {
       authMsg.textContent = text;
       authMsg.className = isError
-        ? "p-3 rounded-xl text-sm font-medium bg-rose-50 text-rose-700 border border-rose-200"
-        : "p-3 rounded-xl text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-200";
+        ? "p-3 rounded-[6px] text-[13px] font-medium bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]"
+        : "p-3 rounded-[6px] text-[13px] font-medium bg-[#ECFDF5] text-[#065F46] border border-[#E2E8F0]";
     }
 
     function switchTab(mode) {
       const isLogin = mode === "login";
       loginForm.classList.toggle("hidden", !isLogin);
       registerForm.classList.toggle("hidden", isLogin);
-      tabLogin.className = isLogin
-        ? "py-2 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition"
-        : "py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition";
-      tabRegister.className = !isLogin
-        ? "py-2 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition"
-        : "py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition";
+      tabLogin.className = isLogin ? ACTIVE_TAB : INACTIVE_TAB;
+      tabRegister.className = !isLogin ? ACTIVE_TAB : INACTIVE_TAB;
       authMsg.className = "hidden";
     }
 
