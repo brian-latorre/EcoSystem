@@ -3,15 +3,19 @@ services:
     image: postgis/postgis:16-3.4
     container_name: ecosystem_postgis
     environment:
-      POSTGRES_USER: ecosystem_user
-      POSTGRES_PASSWORD: ecosystem_pass_2026
-      POSTGRES_DB: ecosystem_rimac_db
+      POSTGRES_USER: ${POSTGRES_USER:-ecosystem_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ecosystem_pass_2026}
+      POSTGRES_DB: ${POSTGRES_DB:-ecosystem_rimac_db}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgis_data:/var/lib/postgresql/data
+    networks:
+      - ecosystem_net
+    security_opt:
+      - "no-new-privileges:true"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ecosystem_user -d ecosystem_rimac_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ecosystem_user} -d ${POSTGRES_DB:-ecosystem_rimac_db}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -23,16 +27,30 @@ services:
     environment:
       PROJECT_NAME: EcoSystem API
       API_V1_STR: /api/v1
-      DATABASE_URL: postgresql+psycopg2://ecosystem_user:ecosystem_pass_2026@db:5432/ecosystem_rimac_db
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-ecosystem_user}:${POSTGRES_PASSWORD:-ecosystem_pass_2026}@db:5432/${POSTGRES_DB:-ecosystem_rimac_db}
       DEFAULT_CONTAINER_REPORT_THRESHOLD: 3
       MUNICIPAL_DEPOT_LAT: -12.0298
       MUNICIPAL_DEPOT_LON: -77.0285
+      OPENROUTESERVICE_API_KEY: ${OPENROUTESERVICE_API_KEY:-}
+      OSRM_BASE_URL: ${OSRM_BASE_URL:-https://router.project-osrm.org}
+      ROUTING_HTTP_TIMEOUT_SECONDS: ${ROUTING_HTTP_TIMEOUT_SECONDS:-6.0}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-ecosystem_rimac_jwt_secret_2026}
+      ENABLE_DEMO_SEED: ${ENABLE_DEMO_SEED:-false}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
     ports:
       - "${API_PORT:-8000}:8000"
+    networks:
+      - ecosystem_net
+    security_opt:
+      - "no-new-privileges:true"
     depends_on:
       db:
         condition: service_healthy
     restart: unless-stopped
+
+networks:
+  ecosystem_net:
+    driver: bridge
 
 volumes:
   postgis_data:

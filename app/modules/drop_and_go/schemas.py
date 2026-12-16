@@ -4,11 +4,11 @@ from pydantic import BaseModel, Field
 
 
 class DropAndGoCreateInput(BaseModel):
-    citizen_id: int
-    container_code: str = Field(..., examples=["CONT-RIMAC-01"])
-    material_type: str = Field(..., examples=["PLASTICO"])
-    weight_range_declared: str = Field(..., examples=["5-10kg"])
-    zone_sector: str = Field("Rímac Centro", examples=["Rímac Centro"])
+    citizen_id: int = Field(..., gt=0)
+    container_code: str = Field(..., min_length=1, examples=["CONT-RIMAC-01"])
+    material_type: str = Field(..., min_length=1, examples=["PLASTICO"])
+    weight_range_declared: str = Field(..., min_length=1, examples=["5-10kg"])
+    zone_sector: str = Field("Rímac Centro", min_length=1, examples=["Rímac Centro"])
 
 
 class DropAndGoResponse(BaseModel):

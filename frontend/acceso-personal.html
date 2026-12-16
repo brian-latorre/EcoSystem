@@ -3,58 +3,97 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>EcoSystem - Acceso para Personal Municipal</title>
+  <title>EcoSystem Rímac — Acceso de Personal Municipal</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/eco-shell.css">
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex items-center justify-center p-4 md:p-8">
-  <main class="w-full max-w-md space-y-5">
-    <div class="text-center space-y-1">
-      <div class="inline-flex items-center gap-2 text-emerald-700 justify-center">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14z"></path>
-          <path d="M5 19c2-4 5-7 9-9"></path>
-        </svg>
-        <span class="text-xs font-bold uppercase tracking-wider">EcoSystem Operaciones</span>
+<body class="eco-public-page bg-[#F1F5F9] text-[#0F172A] antialiased">
+  <div class="min-h-screen flex flex-col justify-between bg-[#F1F5F9]">
+    <header class="h-[60px] bg-white border-b border-[#E2E8F0]">
+      <div class="max-w-[1200px] mx-auto h-full px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-6 h-6 text-[#047857] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14z"></path>
+            <path d="M5 19c2-4 5-7 9-9"></path>
+          </svg>
+          <span class="text-[15px] font-semibold text-[#0F172A] tracking-tight">EcoSystem</span>
+          <span class="text-xs font-medium text-[#475569] bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 rounded-[6px]">Municipalidad del Rímac</span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button type="button" data-eco-feedback-trigger="true" class="inline-flex items-center gap-1.5 rounded-[6px] text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-medium transition-colors">
+            <svg class="w-4 h-4 text-[#047857]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+              <line x1="4" y1="22" x2="4" y2="15"></line>
+            </svg>
+            <span>Reportar problema</span>
+          </button>
+          <span class="hidden sm:inline text-xs font-medium text-[#475569]">Personal municipal</span>
+        </div>
       </div>
-      <h1 class="text-2xl font-extrabold text-slate-900">Acceso para Personal Municipal</h1>
-      <p class="text-xs text-slate-500">Conductores, operarios de planta y administración del Rímac</p>
-    </div>
+    </header>
 
-    <section class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-      <form id="staffLoginForm" class="space-y-4">
-        <div>
-          <label for="staffEmail" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Correo operativo</label>
-          <input id="staffEmail" type="email" required placeholder="conductor@gmail.com" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm">
-        </div>
-        <div>
-          <label for="staffPassword" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Contraseña</label>
-          <input id="staffPassword" type="password" required placeholder="••••••••" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm">
-        </div>
-        <div>
-          <label for="staffRole" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Rol asignado</label>
-          <select id="staffRole" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm">
-            <option value="CONDUCTOR">Conductor</option>
-            <option value="OPERARIO">Operario de planta</option>
-            <option value="COORDINADOR">Coordinador ambiental</option>
-            <option value="SUPERVISOR">Supervisor</option>
-            <option value="ADMIN">Administrador municipal</option>
-          </select>
-        </div>
-        <button id="staffSubmitBtn" type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white py-3 rounded-xl font-bold text-sm transition">
-          Ingresar al panel
-        </button>
-      </form>
+    <main class="flex-1 flex items-center justify-center px-6 py-10">
+      <section aria-labelledby="staff-login-title" class="w-full max-w-[440px]">
+        <div class="bg-white border border-[#E2E8F0] rounded-[8px] p-6 sm:p-8 flex flex-col gap-6">
+          <header class="flex flex-col gap-1 border-b border-[#E2E8F0] pb-4">
+            <h1 id="staff-login-title" class="text-[22px] font-semibold text-[#0F172A] tracking-tight">
+              Acceso de personal
+            </h1>
+            <p class="text-[13px] text-[#475569]">
+              Ingresa con tu correo operativo y rol asignado.
+            </p>
+          </header>
 
-      <div id="staffMsg" class="hidden p-3 rounded-xl text-sm font-medium"></div>
-    </section>
+          <form id="staffLoginForm" class="flex flex-col gap-4">
+            <div class="flex flex-col gap-1.5">
+              <label for="staffEmail" class="text-[13px] font-medium text-[#0F172A]">Correo operativo</label>
+              <input id="staffEmail" type="email" required autocomplete="email" placeholder="conductor@rimac.pe" class="w-full rounded-[6px] bg-white border border-[#E2E8F0] px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#047857] focus:ring-1 focus:ring-[#047857] focus:outline-none">
+            </div>
 
-    <div class="text-center">
-      <a href="index.html" class="text-xs font-semibold text-slate-500 hover:text-emerald-700 transition">
-        Volver al acceso ciudadano
-      </a>
-    </div>
-  </main>
+            <div class="flex flex-col gap-1.5">
+              <label for="staffPassword" class="text-[13px] font-medium text-[#0F172A]">Contraseña</label>
+              <input id="staffPassword" type="password" required autocomplete="current-password" placeholder="Ingresa tu contraseña" class="w-full rounded-[6px] bg-white border border-[#E2E8F0] px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#047857] focus:ring-1 focus:ring-[#047857] focus:outline-none">
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label for="staffRole" class="text-[13px] font-medium text-[#0F172A]">Rol asignado</label>
+              <select id="staffRole" class="w-full rounded-[6px] bg-white border border-[#E2E8F0] px-3 py-2 text-sm text-[#0F172A] focus:border-[#047857] focus:ring-1 focus:ring-[#047857] focus:outline-none">
+                <option value="CONDUCTOR">Conductor</option>
+                <option value="OPERARIO">Operario de planta</option>
+                <option value="COORDINADOR">Coordinador ambiental</option>
+                <option value="SUPERVISOR">Supervisor</option>
+                <option value="ADMIN">Administrador municipal</option>
+              </select>
+            </div>
+
+            <button id="staffSubmitBtn" type="submit" class="mt-1 w-full rounded-[6px] bg-[#047857] hover:bg-[#065F46] text-white px-4 py-2.5 text-sm font-medium transition-colors">
+              Ingresar al panel
+            </button>
+
+            <div id="staffMsg" class="hidden p-3 rounded-[6px] text-[13px] font-medium"></div>
+          </form>
+
+          <div class="pt-4 border-t border-[#E2E8F0] flex items-center justify-center">
+            <a href="index.html" class="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] hover:text-[#047857] transition-colors">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+              </svg>
+              <span>Volver al acceso ciudadano</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="border-t border-[#E2E8F0] bg-white py-4 px-6">
+      <div class="max-w-[1200px] mx-auto flex items-center justify-between gap-4 text-[13px] text-[#475569]">
+        <span>Municipalidad Distrital del Rímac — Gestión Ambiental</span>
+      </div>
+    </footer>
+  </div>
 
   <script>
     const BASE_URL = window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
@@ -70,9 +109,9 @@
     const STAFF_ALLOWED = {
       CONDUCTOR: ["conductor.html"],
       OPERARIO: ["operario.html"],
-      ADMIN: ["admin.html", "conductor.html", "operario.html", "denuncias.html"],
-      COORDINADOR: ["admin.html", "conductor.html", "operario.html", "denuncias.html"],
-      SUPERVISOR: ["admin.html", "conductor.html", "operario.html", "denuncias.html"]
+      ADMIN: ["admin.html"],
+      COORDINADOR: ["admin.html"],
+      SUPERVISOR: ["admin.html"]
     };
 
     try {
@@ -86,8 +125,8 @@
     function showStaffMsg(text, isError = false) {
       staffMsg.textContent = text;
       staffMsg.className = isError
-        ? "p-3 rounded-xl text-sm font-medium bg-rose-50 text-rose-700 border border-rose-200"
-        : "p-3 rounded-xl text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-200";
+        ? "p-3 rounded-[6px] text-[13px] font-medium bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]"
+        : "p-3 rounded-[6px] text-[13px] font-medium bg-[#ECFDF5] text-[#065F46] border border-[#E2E8F0]";
     }
 
     const nextPage = new URLSearchParams(window.location.search).get("next");
@@ -129,5 +168,6 @@
       }
     });
   </script>
+  <script src="assets/eco-shell.js"></script>
 </body>
 </html>

@@ -199,7 +199,9 @@
         return;
       }
       try {
-        const res = await fetch(`${PLANT_API}/packages/${encodeURIComponent(code)}`);
+        const res = await fetch(`${PLANT_API}/packages/${encodeURIComponent(code)}`, {
+          headers: getAuthHeaders()
+        });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
         selectPackage(data);
@@ -213,8 +215,11 @@
       const listEl = document.getElementById("pendingList");
       listEl.innerHTML = "";
       try {
-        const res = await fetch(`${PLANT_API}/packages/pending`);
+        const res = await fetch(`${PLANT_API}/packages/pending`, {
+          headers: getAuthHeaders()
+        });
         const items = await res.json();
+        if (!res.ok) throw new Error(items.detail || `HTTP ${res.status}`);
         document.getElementById("kpiPending").textContent = items.length;
         if (!items.length) {
           const empty = document.createElement("p");
@@ -252,8 +257,11 @@
       const tbody = document.getElementById("historyBody");
       tbody.innerHTML = "";
       try {
-        const res = await fetch(`${PLANT_API}/history`);
+        const res = await fetch(`${PLANT_API}/history`, {
+          headers: getAuthHeaders()
+        });
         const records = await res.json();
+        if (!res.ok) throw new Error(records.detail || `HTTP ${res.status}`);
         document.getElementById("kpiProcessed").textContent = records.length;
         const totalKg = records.reduce((acc, r) => acc + Number(r.verified_weight_kg || 0), 0);
         const totalPts = records.reduce((acc, r) => acc + Number(r.points_awarded || 0), 0);

@@ -9,6 +9,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 from app.core.config import get_settings
 from app.core.database import Base, get_db
+from app.modules.auth.security import create_access_token
 from app.modules.containers.models import (Container, ContainerCitizenReport, ContainerFullEvent, DistrictBoundary)
 from app.modules.containers.router import router
 
@@ -165,7 +166,8 @@ def clean_test_containers():
 # Cliente de prueba para la API
 @pytest.fixture
 def client():
-    with TestClient(test_app) as test_client:
+    admin_token = create_access_token(1, "ADMIN", "admin@rimac.gob.pe")
+    with TestClient(test_app, headers={"Authorization": f"Bearer {admin_token}"}) as test_client:
         yield test_client
 
 # Fixture para la sesión de base de datos de prueba

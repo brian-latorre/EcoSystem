@@ -298,6 +298,26 @@
     const containerInput = document.getElementById("containerId");
     const reportButton = document.getElementById("reportButton");
 
+    function getAuthHeaders(withJson = false) {
+      const headers = withJson ? { "Content-Type": "application/json" } : {};
+      const raw = localStorage.getItem("ecosystem_user");
+      if (raw) {
+        try {
+          const user = JSON.parse(raw);
+          if (user.access_token) headers.Authorization = `Bearer ${user.access_token}`;
+        } catch (e) {}
+      }
+      return headers;
+    }
+
+    function getUserSector() {
+      try {
+        const user = JSON.parse(localStorage.getItem("ecosystem_user") || "null");
+        if (user && user.zone_sector) return user.zone_sector;
+      } catch (e) {}
+      return "Rímac Centro";
+    }
+
     function showMessage(message, error = false) {
       statusMsg.textContent = message;
       statusMsg.className = error
@@ -450,7 +470,7 @@
           `${API}/${selectedContainer.id}/report-full`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: getAuthHeaders(true),
             body: JSON.stringify({ citizen_id: citizenId })
           }
         );
@@ -527,7 +547,7 @@
         container_code: selectedContainer.code,
         material_type: document.getElementById("materialType").value,
         weight_range_declared: document.getElementById("weightRange").value,
-        zone_sector: "Rímac Centro"
+        zone_sector: getUserSector()
       };
 
       dropGoButton.disabled = true;
@@ -536,7 +556,7 @@
       try {
         const response = await fetch(`${DROP_GO_API}/requests`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: getAuthHeaders(true),
           body: JSON.stringify(payload)
         });
 
@@ -583,7 +603,8 @@
 
       try {
         const response = await fetch(
-          `${DROP_GO_API}/requests/citizen/${citizenId}`
+          `${DROP_GO_API}/requests/citizen/${citizenId}`,
+          { headers: getAuthHeaders() }
         );
 
         if (!response.ok) {
@@ -633,7 +654,10 @@
       }
       list.textContent = "Consultando alertas...";
       try {
-        const response = await fetch(`${DROP_GO_API}/notifications/${citizenId}`);
+        const response = await fetch(
+          `${DROP_GO_API}/notifications/${citizenId}`,
+          { headers: getAuthHeaders() }
+        );
         if (!response.ok) {
           throw new Error(`Error HTTP ${response.status}`);
         }

@@ -34,7 +34,7 @@
             Fiscalización Ambiental
           </span>
         </div>
-        <h1 class="text-2xl font-extrabold text-slate-900 mt-1">Denuncias de Basura en Tiempo Real</h1>
+        <h1 class="text-2xl font-extrabold text-slate-900 mt-1">Denuncias de Basura en Vía Pública</h1>
         <p class="text-xs text-slate-500 mt-0.5">Reporte ciudadano de residuos abandonados con GPS y evidencia fotográfica — Rímac</p>
       </div>
     </header>
@@ -552,11 +552,25 @@
       return wrapper;
     }
 
+    function getAuthHeaders(withJson = false) {
+      const headers = withJson ? { "Content-Type": "application/json" } : {};
+      const rawUser = localStorage.getItem("ecosystem_user");
+      if (rawUser) {
+        try {
+          const parsedUser = JSON.parse(rawUser);
+          if (parsedUser.access_token) headers.Authorization = "Bearer " + parsedUser.access_token;
+        } catch (e) {}
+      }
+      return headers;
+    }
+
     async function loadReports() {
       const count = document.getElementById("reportCount");
 
       try {
-        const response = await fetch(API + "/pending");
+        const response = await fetch(API + "/pending", {
+          headers: getAuthHeaders()
+        });
 
         if (!response.ok) {
           throw new Error("HTTP " + response.status);
@@ -643,9 +657,7 @@
       try {
         const response = await fetch(API + "/", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
+          headers: getAuthHeaders(true),
           body: JSON.stringify(payload)
         });
 

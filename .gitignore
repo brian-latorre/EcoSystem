@@ -8,3 +8,5 @@ __pycache__/
 .pytest_cache/
 
 .env
+.tmp_screenshots/
+.tmp_preview.db

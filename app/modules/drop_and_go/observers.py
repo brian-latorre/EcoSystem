@@ -1,5 +1,6 @@
 
 from abc import ABC, abstractmethod
+import logging
 from typing import List, Dict, Any
 import unicodedata
 
@@ -12,6 +13,8 @@ from app.modules.drop_and_go.notifiers import (
     InAppDatabaseNotifier,
     WebPushBannerDecorator,
 )
+
+logger = logging.getLogger("ecosystem.drop_and_go")
 
 
 class ICollectionObserver(ABC):
@@ -45,8 +48,10 @@ class ContainerCounterResetObserver(ICollectionObserver):
                         ),
                         {"c": code},
                     )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning(
+                    "No se pudo reiniciar contador del contenedor %s: %s", code, exc
+                )
 
 
 class PackageStatusCollectedObserver(ICollectionObserver):

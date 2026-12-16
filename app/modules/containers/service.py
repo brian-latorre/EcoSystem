@@ -1,9 +1,12 @@
+import logging
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.modules.containers.models import (Container, ContainerCitizenReport, ContainerFullEvent)
 from app.modules.governance.models import SystemParameterPolicy
+
+logger = logging.getLogger("ecosystem.containers")
 
 # Clase de servicio para manejar la lógica de reportes de contenedores
 class ContainerThresholdService:
@@ -12,7 +15,13 @@ class ContainerThresholdService:
         self.db = db
         self.settings = get_settings()
 
-    def _resolve_report_threshold(self) -> int:
+    def _resolve_report_threshold(self, container: Container | None = None) -> int:
+        if (
+            container is not None
+            and container.report_threshold is not None
+            and container.report_threshold >= 1
+        ):
+            return int(container.report_threshold)
         try:
             with self.db.begin_nested():
                 policy = self.db.scalar(
@@ -22,9 +31,45 @@ class ContainerThresholdService:
                 )
                 if policy is not None and policy.param_value >= 1:
                     return int(policy.param_value)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("No se pudo leer umbral global de gobernanza: %s", exc)
         return self.settings.DEFAULT_CONTAINER_REPORT_THRESHOLD
+
+    def update_container_threshold(
+        self,
+        container_id: int,
+        report_threshold: int | None,
+    ) -> Container:
+        container = self.db.get(Container, container_id)
+        if container is None or container.status == "INACTIVO":
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Contenedor no encontrado o inactivo",
+            )
+
+        container.report_threshold = report_threshold
+        effective_threshold = self._resolve_report_threshold(container)
+
+        if (
+            container.status == "DISPONIBLE"
+            and container.current_reports_count >= effective_threshold
+        ):
+            container.status = "LLENO"
+            self.db.add(
+                ContainerFullEvent(
+                    container_id=container_id,
+                    event_type="container.full",
+                )
+            )
+
+        try:
+            self.db.commit()
+            self.db.refresh(container)
+        except Exception:
+            self.db.rollback()
+            raise
+
+        return container
 
     def report_container_full(self,
         container_id: int,
@@ -77,7 +122,7 @@ class ContainerThresholdService:
             citizen_id=citizen_id
         )
 
-        threshold = self._resolve_report_threshold()
+        threshold = self._resolve_report_threshold(container)
 
         try:
             self.db.add(vote)

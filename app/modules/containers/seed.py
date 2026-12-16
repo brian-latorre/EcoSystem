@@ -98,35 +98,64 @@ def run_seed():
     skipped = 0
 
     try:
-        seed_rimac_boundary(db)
+        is_postgres = db.bind is not None and db.bind.dialect.name == "postgresql"
+        if is_postgres:
+            seed_rimac_boundary(db)
         for item in RIMAC_SEED_CONTAINERS:
-            existing = db.scalar(
-                select(Container).where(
-                    Container.code == item["code"]
+            if is_postgres:
+                existing = db.scalar(
+                    select(Container).where(
+                        Container.code == item["code"]
+                    )
                 )
-            )
+            else:
+                existing = db.execute(
+                    text("SELECT id FROM containers WHERE code = :code"),
+                    {"code": item["code"]},
+                ).first()
 
             if existing:
                 skipped += 1
                 print(f"Omitido: {item['code']}")
                 continue
 
-            container = Container(
-                code=item["code"],
-                name=item["name"],
-                address=item["address"],
-                latitude=item["lat"],
-                longitude=item["lon"],
-                geom=WKTElement(
-                    f"POINT({item['lon']} {item['lat']})",
-                    srid=4326
-                ),
-                status=item["status"],
-                current_reports_count=item["reports"],
-                capacity_kg=150.0
-            )
-
-            db.add(container)
+            if is_postgres:
+                container = Container(
+                    code=item["code"],
+                    name=item["name"],
+                    address=item["address"],
+                    latitude=item["lat"],
+                    longitude=item["lon"],
+                    geom=WKTElement(
+                        f"POINT({item['lon']} {item['lat']})",
+                        srid=4326
+                    ),
+                    status=item["status"],
+                    current_reports_count=item["reports"],
+                    capacity_kg=150.0
+                )
+                db.add(container)
+            else:
+                db.execute(
+                    text(
+                        """
+                        INSERT INTO containers
+                            (code, name, address, latitude, longitude, geom, status, current_reports_count, capacity_kg)
+                        VALUES
+                            (:code, :name, :address, :lat, :lon, :geom, :status, :reports, 150.0)
+                        """
+                    ),
+                    {
+                        "code": item["code"],
+                        "name": item["name"],
+                        "address": item["address"],
+                        "lat": item["lat"],
+                        "lon": item["lon"],
+                        "geom": f"POINT({item['lon']} {item['lat']})",
+                        "status": item["status"],
+                        "reports": item["reports"],
+                    },
+                )
             created += 1
 
         db.commit()

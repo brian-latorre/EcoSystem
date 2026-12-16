@@ -4,7 +4,7 @@ from typing import List
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
-from app.modules.drop_and_go.models import DropAndGoRequest
+from app.modules.drop_and_go.models import CitizenAlertNotification, DropAndGoRequest
 from app.modules.drop_and_go.schemas import DropAndGoCreateInput
 
 
@@ -35,4 +35,15 @@ class DropAndGoRepository:
             .order_by(DropAndGoRequest.created_at.desc())
         )
 
+        return list(self.db.scalars(stmt).all())
+
+    def get_notifications_by_citizen(
+        self, citizen_id: int, limit: int = 20
+    ) -> List[CitizenAlertNotification]:
+        stmt = (
+            select(CitizenAlertNotification)
+            .where(CitizenAlertNotification.citizen_id == citizen_id)
+            .order_by(CitizenAlertNotification.created_at.desc())
+            .limit(limit)
+        )
         return list(self.db.scalars(stmt).all())

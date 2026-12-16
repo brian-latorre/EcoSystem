@@ -1,8 +1,15 @@
-from typing import List
+from typing import List, Optional
 from fastapi import (APIRouter, Depends, Query, HTTPException, status)
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.modules.containers.schemas import (ContainerCreate, ContainerResponse, ContainerUpdate)
+from app.modules.auth.dependencies import get_current_user, require_roles
+from app.modules.auth.models import UserRole
+from app.modules.containers.schemas import (
+    ContainerCreate,
+    ContainerResponse,
+    ContainerThresholdUpdate,
+    ContainerUpdate,
+)
 from app.modules.containers.repository import ContainerRepository
 from pydantic import BaseModel, Field
 from app.modules.containers.adapters import GeoJsonContainerAdapter
@@ -14,9 +21,11 @@ router = APIRouter(
     tags=["Gestión Geoespacial de Contenedores"]
 )
 
+ADMIN_ROLES = (UserRole.ADMIN, UserRole.COORDINADOR, UserRole.SUPERVISOR)
+
 # GET: Contenedores cercanos en GeoJSON
 class ReportFullInput(BaseModel):
-    citizen_id: int = Field(..., gt=0)
+    citizen_id: Optional[int] = Field(default=None, gt=0)
 
 # POST: Registrar un nuevo contenedor
 @router.post(
@@ -27,7 +36,8 @@ class ReportFullInput(BaseModel):
 
 def create_container(
     payload: ContainerCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_roles(*ADMIN_ROLES)),
 ):
     repo = ContainerRepository(db)
     return repo.create(payload)
@@ -78,7 +88,8 @@ def get_nearby_containers(
 def update_container(
     container_id: int,
     payload: ContainerUpdate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_roles(*ADMIN_ROLES)),
 ):
     repo = ContainerRepository(db)
 
@@ -104,7 +115,8 @@ def update_container(
 
 def delete_container(
     container_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_roles(*ADMIN_ROLES)),
 ):
     repo = ContainerRepository(db)
 
@@ -147,6 +159,24 @@ def get_nearby_containers_geojson(
 
     return GeoJsonContainerAdapter.to_feature_collection(containers)
 
+@router.patch(
+    "/{container_id}/threshold",
+    response_model=ContainerResponse,
+    status_code=status.HTTP_200_OK,
+)
+def update_container_threshold(
+    container_id: int,
+    payload: ContainerThresholdUpdate,
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_roles(*ADMIN_ROLES)),
+):
+    service = ContainerThresholdService(db)
+    return service.update_container_threshold(
+        container_id=container_id,
+        report_threshold=payload.report_threshold,
+    )
+
+
 # POST: Reportar un contenedor lleno
 @router.post(
     "/{container_id}/report-full",
@@ -155,11 +185,24 @@ def get_nearby_containers_geojson(
 def report_container_full(
     container_id: int,
     payload: ReportFullInput,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
 ):
+    effective_citizen_id = (
+        payload.citizen_id if payload.citizen_id is not None else current_user["user_id"]
+    )
+    if (
+        current_user.get("role") == UserRole.CIUDADANO.value
+        and payload.citizen_id is not None
+        and payload.citizen_id != current_user["user_id"]
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="El citizen_id no coincide con el usuario autenticado",
+        )
     service = ContainerThresholdService(db)
 
     return service.report_container_full(
         container_id=container_id,
-        citizen_id=payload.citizen_id
+        citizen_id=effective_citizen_id
     )

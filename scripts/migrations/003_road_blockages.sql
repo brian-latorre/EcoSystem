@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS road_blockages (
+    id SERIAL PRIMARY KEY,
+    label VARCHAR(160) NOT NULL,
+    latitude DOUBLE PRECISION NOT NULL,
+    longitude DOUBLE PRECISION NOT NULL,
+    radius_m DOUBLE PRECISION NOT NULL DEFAULT 80.0,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS ix_road_blockages_is_active ON road_blockages (is_active);
