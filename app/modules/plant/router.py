@@ -15,6 +15,7 @@ from app.modules.plant.schemas import (
 from app.modules.plant.service import (
     InvalidWeightError,
     PackageAlreadyProcessedError,
+    PackageNotCollectedError,
     PackageNotFoundError,
     PlantService,
 )
@@ -82,6 +83,8 @@ def process_package(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except PackageAlreadyProcessedError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except PackageNotCollectedError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except InvalidWeightError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 

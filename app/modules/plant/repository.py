@@ -6,6 +6,7 @@ from app.modules.drop_and_go.models import DropAndGoRequest
 from app.modules.governance.models import MaterialPointMultiplier
 from app.modules.plant.flyweight import MaterialFlyweightFactory
 from app.modules.plant.models import PlantProcessingRecord
+from app.modules.rewards.models import WalletTransaction, WalletTransactionType
 
 
 class PlantRepository:
@@ -24,7 +25,7 @@ class PlantRepository:
     def list_pending_packages(self) -> List[DropAndGoRequest]:
         stmt = (
             select(DropAndGoRequest)
-            .where(DropAndGoRequest.status.in_(["REGISTRADA", "RECOLECTADA"]))
+            .where(DropAndGoRequest.status.in_(["RECOLECTADO", "RECOLECTADA"]))
             .order_by(DropAndGoRequest.created_at.desc())
         )
         return list(self._db.scalars(stmt).all())
@@ -55,6 +56,17 @@ class PlantRepository:
         if citizen:
             citizen.eco_points_balance += points_awarded
             new_balance = citizen.eco_points_balance
+            if points_awarded > 0:
+                self._db.add(
+                    WalletTransaction(
+                        user_id=citizen.id,
+                        transaction_type=WalletTransactionType.CREDITO.value,
+                        points_delta=points_awarded,
+                        balance_after=new_balance,
+                        reference_code=package.package_code,
+                        description=f"Acreditación por reciclaje en planta ({record.verified_material})",
+                    )
+                )
 
         self._db.commit()
         self._db.refresh(record)

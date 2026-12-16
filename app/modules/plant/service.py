@@ -17,6 +17,10 @@ class PackageAlreadyProcessedError(PlantDomainError):
     pass
 
 
+class PackageNotCollectedError(PlantDomainError):
+    pass
+
+
 class InvalidWeightError(PlantDomainError):
     pass
 
@@ -44,6 +48,11 @@ class PlantService:
 
         if package.status == "PROCESADO_EN_PLANTA":
             raise PackageAlreadyProcessedError(f"El paquete {package.package_code} ya fue procesado")
+
+        if package.status not in {"RECOLECTADO", "RECOLECTADA"}:
+            raise PackageNotCollectedError(
+                f"El paquete {package.package_code} está en estado {package.status} y aún no ha sido recolectado por el conductor."
+            )
 
         if not payload.is_contaminated and payload.verified_weight_kg <= 0.0:
             raise InvalidWeightError("El peso verificado debe ser mayor a 0 kg para material reciclable")
