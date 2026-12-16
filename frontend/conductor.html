@@ -12,9 +12,6 @@
     .leaflet-container {
       z-index: 1;
     }
-    .leaflet-container.picking-blockage {
-      cursor: crosshair;
-    }
     .stop-pin {
       display: flex;
       align-items: center;
@@ -126,12 +123,7 @@
               <span class="w-4 h-0.5 border-t-2 border-dashed border-[#64748b] inline-block"></span>
               Cochera (retorno)
             </span>
-            <span class="inline-flex items-center gap-1.5">
-              <span class="w-3 h-3 rounded-full bg-rose-500/30 border border-rose-600 inline-block"></span>
-              Calle cerrada
-            </span>
           </div>
-          <span id="pickHint" class="hidden text-rose-600 font-semibold">Haz clic en la calle cerrada del mapa</span>
         </div>
       </div>
 
@@ -144,46 +136,21 @@
       </aside>
     </section>
 
-    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div class="bg-white rounded-xl border border-[#E2E8F0] p-4 flex flex-col justify-between gap-3">
-        <div>
-          <h2 class="text-sm font-bold text-[#0F172A]">Avisar llegada al sector</h2>
-          <p class="text-xs text-[#475569] mt-0.5">Envía un aviso a los vecinos del sector seleccionado para que saquen sus bolsas.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="sectorSelect" class="flex-1 min-w-[180px] bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs font-medium text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#047857]">
-            <option value="Rímac Centro">Rímac Centro</option>
-            <option value="Alameda de los Descalzos">Alameda de los Descalzos</option>
-            <option value="Av. Alcázar">Av. Alcázar</option>
-            <option value="Caquetá">Caquetá</option>
-          </select>
-          <button id="announceBtn" type="button" class="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-lg text-xs font-semibold transition">
-            Avisar llegada
-          </button>
-        </div>
+    <section class="bg-white rounded-xl border border-[#E2E8F0] p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <h2 class="text-sm font-bold text-[#0F172A]">Avisar llegada al sector</h2>
+        <p class="text-xs text-[#475569] mt-0.5">Envía un aviso a los vecinos del sector de tu parada actual para que saquen sus bolsas.</p>
       </div>
-
-      <div class="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-sm font-bold text-[#0F172A]">Reportar calle cerrada</h2>
-            <p class="text-xs text-[#475569] mt-0.5">Marca un cierre de vía en el mapa para rodear esa zona.</p>
-          </div>
-          <button id="toggleBlockagePickBtn" type="button" class="inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-2 rounded-lg text-xs font-semibold transition">
-            Marcar calle en mapa
-          </button>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <input id="blockageLabelInput" type="text" placeholder="Nombre o motivo (ej. Jirón Tomás Vidal)" class="flex-1 min-w-[200px] bg-white border border-[#CBD5E1] rounded-lg px-3 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-rose-500" />
-          <select id="blockageRadiusInput" aria-label="Alcance del cierre" class="bg-white border border-[#CBD5E1] rounded-lg px-2.5 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-rose-500">
-            <option value="60">Tramo corto</option>
-            <option value="80" selected>Una cuadra</option>
-            <option value="150">Dos cuadras</option>
-          </select>
-        </div>
-        <ul id="blockagesList" class="space-y-1.5 text-xs">
-          <li class="text-[#64748B]">Sin calles cerradas activas.</li>
-        </ul>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <select id="sectorSelect" class="min-w-[200px] bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs font-medium text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#047857]">
+          <option value="Rímac Centro">Rímac Centro</option>
+          <option value="Alameda de los Descalzos">Alameda de los Descalzos</option>
+          <option value="Av. Alcázar">Av. Alcázar</option>
+          <option value="Caquetá">Caquetá</option>
+        </select>
+        <button id="announceBtn" type="button" class="inline-flex items-center gap-1.5 bg-[#047857] hover:bg-[#065F46] text-white px-4 py-2 rounded-lg text-xs font-semibold transition">
+          Avisar llegada
+        </button>
       </div>
     </section>
   </main>
@@ -199,11 +166,9 @@
     }).addTo(map);
 
     const routeLayer = L.layerGroup().addTo(map);
-    const blockageLayer = L.layerGroup().addTo(map);
     const markersByCode = new Map();
 
     let emptiedCount = 0;
-    let pickingBlockage = false;
     let currentTruckPosition = null;
     let latestStopsByCode = new Map();
 
@@ -251,134 +216,6 @@
         } catch (e) {}
       }
       return headers;
-    }
-
-    function setPickingMode(active) {
-      pickingBlockage = active;
-      const btn = document.getElementById("toggleBlockagePickBtn");
-      const hint = document.getElementById("pickHint");
-      const mapEl = document.getElementById("map");
-      if (active) {
-        btn.textContent = "Cancelar selección";
-        btn.className = "inline-flex items-center gap-1.5 bg-[#0F172A] hover:bg-slate-800 text-white px-3.5 py-2 rounded-lg text-xs font-semibold transition";
-        hint.classList.remove("hidden");
-        mapEl.classList.add("picking-blockage");
-      } else {
-        btn.textContent = "Marcar calle en mapa";
-        btn.className = "inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-2 rounded-lg text-xs font-semibold transition";
-        hint.classList.add("hidden");
-        mapEl.classList.remove("picking-blockage");
-      }
-    }
-
-    async function loadBlockages() {
-      blockageLayer.clearLayers();
-      const listEl = document.getElementById("blockagesList");
-      try {
-        const res = await fetch(`${BASE_URL}/api/v1/routes/blockages`, {
-          headers: getAuthHeaders()
-        });
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.detail || `Error ${res.status}`);
-        }
-        const blockages = await res.json();
-        listEl.innerHTML = "";
-        if (!blockages.length) {
-          listEl.innerHTML = `<li class="text-[#64748B]">Sin calles cerradas activas.</li>`;
-          return;
-        }
-        blockages.forEach((b) => {
-          const popupEl = document.createElement("div");
-          const popupTitle = document.createElement("strong");
-          popupTitle.textContent = "Calle cerrada";
-          const popupLabel = document.createElement("p");
-          popupLabel.textContent = b.label;
-          popupEl.append(popupTitle, popupLabel);
-
-          L.circle([b.latitude, b.longitude], {
-            radius: b.radius_m,
-            color: "#e11d48",
-            fillColor: "#f43f5e",
-            fillOpacity: 0.25,
-            weight: 2
-          })
-            .addTo(blockageLayer)
-            .bindPopup(popupEl);
-
-          const li = document.createElement("li");
-          li.className = "flex items-center justify-between gap-2 bg-rose-50/70 border border-rose-200 rounded-lg px-3 py-2";
-
-          const labelSpan = document.createElement("span");
-          labelSpan.className = "font-medium text-rose-900 truncate";
-          labelSpan.textContent = b.label;
-
-          const removeBtn = document.createElement("button");
-          removeBtn.type = "button";
-          removeBtn.className = "shrink-0 bg-white hover:bg-rose-100 text-rose-700 border border-rose-300 px-2.5 py-1 rounded-md font-semibold transition";
-          removeBtn.textContent = "Quitar";
-          removeBtn.addEventListener("click", () => removeBlockage(b.id, b.label));
-
-          li.append(labelSpan, removeBtn);
-          listEl.appendChild(li);
-        });
-      } catch (err) {
-        showToast(`No se pudieron cargar las calles cerradas: ${err.message}`, true);
-      }
-    }
-
-    async function createBlockageAt(lat, lng) {
-      const labelInput = document.getElementById("blockageLabelInput");
-      const radiusInput = document.getElementById("blockageRadiusInput");
-      let label = (labelInput.value || "").trim();
-      if (!label) {
-        label = window.prompt("Nombre de la calle o motivo del cierre:", "Calle cerrada en el Rímac") || "";
-        label = label.trim();
-      }
-      if (!label) {
-        setPickingMode(false);
-        return;
-      }
-      const radiusM = Math.min(400, Math.max(20, Number(radiusInput.value) || 80));
-      try {
-        const res = await fetch(`${BASE_URL}/api/v1/routes/blockages`, {
-          method: "POST",
-          headers: getAuthHeaders(true),
-          body: JSON.stringify({
-            label,
-            latitude: Number(lat.toFixed(6)),
-            longitude: Number(lng.toFixed(6)),
-            radius_m: radiusM
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
-        labelInput.value = "";
-        setPickingMode(false);
-        showToast(`Cierre "${data.label}" registrado. Ruta actualizada.`);
-        await loadBlockages();
-        await loadRoute();
-      } catch (err) {
-        showToast(`No se pudo registrar el cierre: ${err.message}`, true);
-      }
-    }
-
-    async function removeBlockage(id, label) {
-      try {
-        const res = await fetch(`${BASE_URL}/api/v1/routes/blockages/${id}`, {
-          method: "DELETE",
-          headers: getAuthHeaders()
-        });
-        if (!res.ok) {
-          const data = await res.json();
-          throw new Error(data.detail || `Error ${res.status}`);
-        }
-        showToast(`Cierre "${label}" retirado. Ruta actualizada.`);
-        await loadBlockages();
-        await loadRoute();
-      } catch (err) {
-        showToast(`No se pudo quitar el cierre: ${err.message}`, true);
-      }
     }
 
     async function markEmptied(code) {
@@ -631,11 +468,6 @@
       }
     }
 
-    map.on("click", (e) => {
-      if (!pickingBlockage) return;
-      createBlockageAt(e.latlng.lat, e.latlng.lng);
-    });
-
     document.getElementById("refreshRouteBtn").addEventListener("click", loadRoute);
     document.getElementById("resetShiftBtn").addEventListener("click", () => {
       currentTruckPosition = null;
@@ -644,12 +476,8 @@
       loadRoute();
     });
     document.getElementById("announceBtn").addEventListener("click", announceSector);
-    document.getElementById("toggleBlockagePickBtn").addEventListener("click", () => {
-      setPickingMode(!pickingBlockage);
-    });
 
     updateShiftHeader();
-    loadBlockages();
     loadRoute();
   </script>
   <script src="assets/eco-shell.js"></script>
