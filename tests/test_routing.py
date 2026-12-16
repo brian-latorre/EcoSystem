@@ -46,6 +46,7 @@ def _build_osrm_payload(routes: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def _make_routing_test_app():
+    RoutingService.clear_road_cache()
     engine = create_engine(
         "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -413,3 +414,101 @@ def test_routing_service_returns_empty_stops_when_seeded_containers_are_availabl
     assert plan["algorithm"] == "TwoOptTSPStrategy"
     assert plan["total_stops"] == 0
     assert plan["ordered_stops"] == []
+
+
+def test_optimal_daily_defaults_to_two_opt_and_supports_dynamic_origin_with_depot_return(monkeypatch):
+    client, _ = _make_routing_test_app()
+    headers = _driver_headers()
+
+    orig_get = httpx.Client.get
+
+    def fake_osrm_get(self, url, params=None, **kwargs):
+        if "/route/v1/driving/" not in str(url):
+            return orig_get(self, url, params=params, **kwargs)
+        coords_part = str(url).split("/driving/")[1]
+        pts = [tuple(map(float, pair.split(","))) for pair in coords_part.split(";")]
+        (lon1, lat1), (lon2, lat2) = pts[0], pts[-1]
+        dist_m = max(50.0, _haversine_km(lat1, lon1, lat2, lon2) * 1000.0 * 1.2)
+        return _FakeHTTPResponse(
+            _build_osrm_payload(
+                [
+                    {
+                        "distance": round(dist_m, 1),
+                        "duration": round(dist_m / 6.0, 1),
+                        "geometry": {
+                            "type": "LineString",
+                            "coordinates": [[lon1, lat1], [lon2, lat2]],
+                        },
+                    }
+                ]
+            )
+        )
+
+    monkeypatch.setattr(httpx.Client, "get", fake_osrm_get)
+
+    default_res = client.get("/api/v1/routes/optimal-daily", headers=headers)
+    assert default_res.status_code == 200
+    default_body = default_res.json()
+    assert default_body["algorithm"] == "TwoOptTSPStrategy"
+    assert default_body["total_stops"] > 0
+    assert default_body["savings_vs_baseline_km"] >= 0.0
+    assert default_body["route_geometry"][0] == pytest.approx([-12.0298, -77.0285], abs=1e-4)
+    assert default_body["return_geometry"][-1] == pytest.approx([-12.0298, -77.0285], abs=1e-4)
+
+    origin_lat = -12.0392
+    origin_lon = -77.0289
+    dynamic_res = client.get(
+        f"/api/v1/routes/optimal-daily?origin_lat={origin_lat}&origin_lon={origin_lon}",
+        headers=headers,
+    )
+    assert dynamic_res.status_code == 200
+    dynamic_body = dynamic_res.json()
+    assert dynamic_body["algorithm"] == "TwoOptTSPStrategy"
+    assert dynamic_body["savings_vs_baseline_km"] >= 0.0
+    assert dynamic_body["route_geometry"][0] == pytest.approx([origin_lat, origin_lon], abs=1e-4)
+    assert dynamic_body["return_geometry"][-1] == pytest.approx([-12.0298, -77.0285], abs=1e-4)
+
+
+def test_adapter_cache_rounding_blockage_fingerprint_and_ttl_expiration(monkeypatch):
+    calls = {"count": 0}
+    now = {"t": 100.0}
+
+    def fake_get(self, url, params=None, **kwargs):
+        calls["count"] += 1
+        return _FakeHTTPResponse(
+            _build_osrm_payload(
+                [
+                    {
+                        "distance": 900.0,
+                        "duration": 150.0,
+                        "geometry": {
+                            "type": "LineString",
+                            "coordinates": [[-77.0285, -12.0298], [-77.0241, -12.0365]],
+                        },
+                    }
+                ]
+            )
+        )
+
+    monkeypatch.setattr(httpx.Client, "get", fake_get)
+    monkeypatch.setattr("app.modules.routing.adapters.time.monotonic", lambda: now["t"])
+
+    adapter = OpenRouteServiceAdapter(
+        osrm_client=OSRMRoadRoutingClient(base_url="https://mock.osrm.local"),
+        cache_ttl_seconds=300.0,
+    )
+
+    adapter.get_road_leg((-12.029801, -77.028501), (-12.036501, -77.024101))
+    adapter.get_road_leg((-12.029804, -77.028504), (-12.036504, -77.024104))
+    assert calls["count"] == 1
+
+    adapter.get_road_leg(
+        (-12.029801, -77.028501),
+        (-12.036501, -77.024101),
+        avoid_zones=[{"label": "Cierre", "latitude": -12.031, "longitude": -77.026, "radius_m": 60}],
+    )
+    assert calls["count"] == 2
+
+    now["t"] += 301.0
+    adapter.get_road_leg((-12.029801, -77.028501), (-12.036501, -77.024101))
+    assert calls["count"] == 3
