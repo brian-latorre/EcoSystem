@@ -18,7 +18,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-MODULES = ["auth", "containers", "routing", "drop_and_go", "governance", "waste_reports", "plant"]
+MODULES = ["auth", "containers", "routing", "drop_and_go", "governance", "waste_reports", "plant", "rewards"]
 
 @app.on_event("startup")
 def on_startup():
@@ -43,10 +43,12 @@ def on_startup():
         from app.modules.auth.seed import run_seed as seed_auth
         from app.modules.containers.seed import run_seed as seed_containers
         from app.modules.governance.seed import run_seed as seed_governance
+        from app.modules.rewards.seed import run_seed as seed_rewards
 
         seed_auth()
         seed_containers()
         seed_governance()
+        seed_rewards()
     except Exception:
         pass
 

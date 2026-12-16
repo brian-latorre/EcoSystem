@@ -13,6 +13,7 @@ from app.modules.plant.evaluators import (
     RecyclableMaterialEvaluator,
 )
 from app.modules.plant.models import PlantProcessingRecord
+from app.modules.rewards.models import WalletTransaction
 
 
 def _setup_in_memory_plant():
@@ -27,6 +28,7 @@ def _setup_in_memory_plant():
         DropAndGoRequest.__table__,
         MaterialPointMultiplier.__table__,
         PlantProcessingRecord.__table__,
+        WalletTransaction.__table__,
     ):
         table.create(bind=engine)
 
