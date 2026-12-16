@@ -14,6 +14,7 @@ from app.modules.plant.evaluators import (
     RecyclableMaterialEvaluator,
 )
 from app.modules.plant.models import PlantProcessingRecord
+from app.modules.rewards.models import WalletTransaction
 
 
 def _setup_in_memory_plant():
@@ -28,6 +29,7 @@ def _setup_in_memory_plant():
         DropAndGoRequest.__table__,
         MaterialPointMultiplier.__table__,
         PlantProcessingRecord.__table__,
+        WalletTransaction.__table__,
     ):
         table.create(bind=engine)
 
@@ -146,5 +148,71 @@ def test_plant_contaminated_package_awards_zero_points():
         assert data["is_contaminated"] is True
         assert data["evaluator_used"] == "ContaminatedRejectedEvaluator"
         assert client.get("/api/v1/plant/packages/NO-EXISTE", headers=headers).status_code == 404
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_plant_rejects_uncollected_package_with_400():
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSession = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    for table in (
+        User.__table__,
+        DropAndGoRequest.__table__,
+        MaterialPointMultiplier.__table__,
+        PlantProcessingRecord.__table__,
+        WalletTransaction.__table__,
+    ):
+        table.create(bind=engine)
+
+    with TestingSession() as db:
+        citizen = User(
+            full_name="Vecino Demo",
+            email="vecino@rimac.pe",
+            password_hash="hash",
+            role=UserRole.CIUDADANO,
+            zone_sector="Rimac Centro",
+            eco_points_balance=0,
+        )
+        db.add(citizen)
+        db.flush()
+        db.add(
+            DropAndGoRequest(
+                package_code="ECO-2026-PEND",
+                citizen_id=citizen.id,
+                container_code="CONT-RIMAC-01",
+                material_type="PLASTICO",
+                weight_range_declared="0-5kg",
+                zone_sector="Rimac Centro",
+                status="PENDIENTE",
+            )
+        )
+        db.commit()
+
+    def override_get_db():
+        session = TestingSession()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    client = TestClient(app)
+    try:
+        res = client.post(
+            "/api/v1/plant/packages/ECO-2026-PEND/process",
+            headers=_operator_headers(),
+            json={
+                "verified_weight_kg": 1.5,
+                "verified_material": "PLASTICO",
+                "is_contaminated": False,
+                "operator_id": 1,
+            },
+        )
+        assert res.status_code == 400
+        assert "recolectado" in res.json()["detail"].lower()
     finally:
         app.dependency_overrides.clear()

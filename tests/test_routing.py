@@ -15,7 +15,6 @@ from app.modules.routing.adapters import (
     OpenRouteServiceAdapter,
     _haversine_km,
 )
-from app.modules.routing.models import RoadBlockage
 from app.modules.routing.router import router as routing_router
 from app.modules.routing.schemas import RoutingModeEnum
 from app.modules.routing.service import RoutingService
@@ -53,7 +52,6 @@ def _make_routing_test_app():
         poolclass=StaticPool,
     )
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-    RoadBlockage.__table__.create(bind=engine)
 
     test_app = FastAPI()
     test_app.include_router(routing_router, prefix="/api/v1")
@@ -154,7 +152,6 @@ def test_osrm_client_and_adapter_convert_geojson_lon_lat_to_lat_lon_and_cache(mo
     assert leg_1["source"] == "osrm_street_network"
     assert leg_1["distance_km"] == 1.45
     assert leg_1["duration_min"] == 4.0
-    assert leg_1["detour_applied"] is False
     assert len(leg_1["geometry"]) == 4
     assert leg_1["geometry"][0] == [-12.0298, -77.0285]
     assert leg_1["geometry"][-1] == [-12.0365, -77.0241]
@@ -236,7 +233,7 @@ def test_two_opt_tsp_strategy_improves_crossing_route_over_road_adapter():
         def get_driving_distance_km(self, origin, destination):
             return self.get_road_leg(origin, destination)["distance_km"]
 
-        def get_road_leg(self, origin, destination, avoid_zones=None):
+        def get_road_leg(self, origin, destination):
             a = coord_to_id[origin]
             b = coord_to_id[destination]
             dist = matrix.get((a, b), 3.0)
@@ -246,8 +243,6 @@ def test_two_opt_tsp_strategy_improves_crossing_route_over_road_adapter():
                 "duration_min": round(dist * 3.0, 1),
                 "geometry": [[origin[0], origin[1]], mid, [destination[0], destination[1]]],
                 "source": "osrm_street_network",
-                "detour_applied": False,
-                "avoided_blockages": [],
             }
 
     adapter = FakeRoadAdapter()
@@ -284,104 +279,12 @@ def _driver_headers() -> Dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_blockage_crud_triggers_automatic_detour_and_cleans_up(monkeypatch):
+def test_blockage_endpoints_are_removed():
     client, _ = _make_routing_test_app()
     headers = _driver_headers()
-
-    # Punto medio del tramo DEPOT (-12.0298, -77.0285) -> CONT-RIMAC-03 (-12.0271, -77.0315)
-    blockage_lat = -12.02845
-    blockage_lon = -77.03000
-
-    orig_get = httpx.Client.get
-
-    def fake_osrm_get(self, url, params=None, **kwargs):
-        if "/route/v1/driving/" not in str(url):
-            return orig_get(self, url, params=params, **kwargs)
-        coords_part = str(url).split("/driving/")[1]
-        pts = [tuple(map(float, pair.split(","))) for pair in coords_part.split(";")]
-        if len(pts) == 3:
-            dist_m = (
-                _haversine_km(pts[0][1], pts[0][0], pts[1][1], pts[1][0])
-                + _haversine_km(pts[1][1], pts[1][0], pts[2][1], pts[2][0])
-            ) * 1000.0
-            return _FakeHTTPResponse(
-                _build_osrm_payload(
-                    [
-                        {
-                            "distance": round(dist_m, 1),
-                            "duration": round(dist_m / 6.0, 1),
-                            "geometry": {
-                                "type": "LineString",
-                                "coordinates": [
-                                    [pts[0][0], pts[0][1]],
-                                    [pts[1][0], pts[1][1]],
-                                    [pts[2][0], pts[2][1]],
-                                ],
-                            },
-                        }
-                    ]
-                )
-            )
-        (lon1, lat1), (lon2, lat2) = pts[0], pts[1]
-        dist_m = _haversine_km(lat1, lon1, lat2, lon2) * 1000.0 * 1.15
-        mid_lon = (lon1 + lon2) / 2.0
-        mid_lat = (lat1 + lat2) / 2.0
-        return _FakeHTTPResponse(
-            _build_osrm_payload(
-                [
-                    {
-                        "distance": round(dist_m, 1),
-                        "duration": round(dist_m / 6.0, 1),
-                        "geometry": {
-                            "type": "LineString",
-                            "coordinates": [
-                                [lon1, lat1],
-                                [mid_lon, mid_lat],
-                                [lon2, lat2],
-                            ],
-                        },
-                    }
-                ]
-            )
-        )
-
-    monkeypatch.setattr(httpx.Client, "get", fake_osrm_get)
-
-    create_res = client.post(
-        "/api/v1/routes/blockages",
-        headers=headers,
-        json={
-            "label": "Obra en Av. Alcázar cdra. 4",
-            "latitude": blockage_lat,
-            "longitude": blockage_lon,
-            "radius_m": 100.0,
-        },
-    )
-    assert create_res.status_code == 201
-    created = create_res.json()
-    blockage_id = created["id"]
-    assert created["is_active"] is True
-
-    list_res = client.get("/api/v1/routes/blockages", headers=headers)
-    assert list_res.status_code == 200
-    assert len(list_res.json()) == 1
-
-    route_with_blockage = client.get("/api/v1/routes/optimal-daily?mode=road", headers=headers)
-    assert route_with_blockage.status_code == 200
-    plan_detour = route_with_blockage.json()
-    assert plan_detour["active_blockages_count"] == 1
-    assert "Obra en Av. Alcázar cdra. 4" in plan_detour["avoided_blockages"]
-    assert plan_detour["routing_source"] == "osrm_street_network"
-
-    del_res = client.delete(f"/api/v1/routes/blockages/{blockage_id}", headers=headers)
-    assert del_res.status_code == 200
-    assert del_res.json()["status"] == "deactivated"
-
-    route_after_delete = client.get("/api/v1/routes/optimal-daily?mode=road", headers=headers)
-    assert route_after_delete.status_code == 200
-    plan_clean = route_after_delete.json()
-    assert plan_clean["active_blockages_count"] == 0
-    assert plan_clean["avoided_blockages"] == []
+    assert client.get("/api/v1/routes/blockages", headers=headers).status_code == 404
+    assert client.post("/api/v1/routes/blockages", headers=headers, json={}).status_code == 404
+    assert client.delete("/api/v1/routes/blockages/1", headers=headers).status_code == 404
 
 
 def test_osrm_timeout_falls_back_gracefully_with_http_200(monkeypatch):
@@ -469,7 +372,7 @@ def test_optimal_daily_defaults_to_two_opt_and_supports_dynamic_origin_with_depo
     assert dynamic_body["return_geometry"][-1] == pytest.approx([-12.0298, -77.0285], abs=1e-4)
 
 
-def test_adapter_cache_rounding_blockage_fingerprint_and_ttl_expiration(monkeypatch):
+def test_adapter_cache_rounding_and_ttl_expiration(monkeypatch):
     calls = {"count": 0}
     now = {"t": 100.0}
 
@@ -502,13 +405,6 @@ def test_adapter_cache_rounding_blockage_fingerprint_and_ttl_expiration(monkeypa
     adapter.get_road_leg((-12.029804, -77.028504), (-12.036504, -77.024104))
     assert calls["count"] == 1
 
-    adapter.get_road_leg(
-        (-12.029801, -77.028501),
-        (-12.036501, -77.024101),
-        avoid_zones=[{"label": "Cierre", "latitude": -12.031, "longitude": -77.026, "radius_m": 60}],
-    )
-    assert calls["count"] == 2
-
     now["t"] += 301.0
     adapter.get_road_leg((-12.029801, -77.028501), (-12.036501, -77.024101))
-    assert calls["count"] == 3
+    assert calls["count"] == 2

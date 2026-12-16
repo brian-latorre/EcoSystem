@@ -102,3 +102,30 @@ def test_login_returns_valid_jwt_and_enforces_role():
         assert client.get("/api/v1/auth/me", headers={"Authorization": "Bearer invalid"}).status_code == 401
     finally:
         app.dependency_overrides.clear()
+
+
+def test_seed_creates_coordinator_and_supervisor_idempotently(monkeypatch):
+    from sqlalchemy import select
+    from app.modules.auth import seed as auth_seed
+
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSession = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    User.__table__.create(bind=engine)
+    monkeypatch.setattr(auth_seed, "SessionLocal", TestingSession)
+
+    auth_seed.run_seed()
+    auth_seed.run_seed()
+
+    with TestingSession() as db:
+        coord = db.scalar(select(User).where(User.email == "coordinador@rimac.pe"))
+        sup = db.scalar(select(User).where(User.email == "supervisor@rimac.pe"))
+        assert coord is not None
+        assert coord.role == UserRole.COORDINADOR
+        assert coord.zone_sector == "Rímac Centro"
+        assert sup is not None
+        assert sup.role == UserRole.SUPERVISOR
+        assert sup.zone_sector == "Rímac Centro"
