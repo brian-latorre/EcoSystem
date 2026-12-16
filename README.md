@@ -23,11 +23,13 @@ Módulos activos:
 - `plant`: Recepción, pesaje verificado, detección de contaminación (Factory Method + Flyweight) y acreditación de EcoPuntos.
 - `governance`: Administración de políticas dinámicas (umbral por defecto, multiplicadores por material) y nómina de personal operativo.
 - `waste_reports`: Denuncias georreferenciadas de residuos en vía pública dentro del Rímac.
-- `feedback`: Registro abierto de incidencias y apreciaciones UAT en vivo y bandeja de resolución administrativa.
+- `feedback`: Registro abierto de incidencias y apreciaciones de usuario y bandeja de resolución administrativa.
 
 ---
 
-## Ejecución Local con Docker Compose
+## Ejecución Local (Docker Compose o Uvicorn)
+
+### Opción 1: Docker Compose (PostgreSQL + PostGIS + API)
 
 1. Copia el archivo de entorno y ajusta tus variables si es necesario:
    ```bash
@@ -37,28 +39,30 @@ Módulos activos:
    ```bash
    docker compose up --build -d
    ```
-3. Verifica salud y accede al portal:
-   - Healthcheck: `http://127.0.0.1:8000/health`
-   - Documentación OpenAPI: `http://127.0.0.1:8000/docs`
-   - Portal web: `http://127.0.0.1:8000/app/index.html`
 
-> Para cargar los datos semilla de demostración al iniciar en Docker, define `ENABLE_DEMO_SEED=true` en `.env`.
-
----
-
-## Ejecución de Pruebas (`pytest`)
-
-Activa el entorno virtual e instala dependencias si aún no lo hiciste:
+### Opción 2: Entorno local con `uvicorn`
 
 ```bash
 python -m venv venv
 # Windows PowerShell: .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
+
+Accesos locales:
+- Healthcheck: `http://127.0.0.1:8000/health`
+- Documentación OpenAPI: `http://127.0.0.1:8000/docs`
+- Portal web: `http://127.0.0.1:8000/app/index.html`
+
+> Para cargar los datos semilla de demostración al iniciar, define `ENABLE_DEMO_SEED=true` en `.env`.
+
+---
+
+## Ejecución de Pruebas (`pytest`)
 
 - **Suite unitaria e integración (sin requerir PostgreSQL local):**
   ```bash
-  pytest -v --ignore=tests/containers --ignore=tests/test_waste_reports.py
+  pytest -v --ignore=tests/containers --ignore=tests/test_waste_reports.py --ignore=tests/test_integration_harmony.py --ignore=tests/test_governance_staff.py
   ```
 - **Suite completa (requiere PostgreSQL/PostGIS activo con base `ecosystem_test_db`):**
   ```bash
@@ -80,7 +84,4 @@ Contraseña común para todas las cuentas de demostración: **`eco2026`**
 
 ---
 
-## Documentación Adicional
-
-- [Modelo de Datos y Arquitectura](docs/MODELO_DATOS_Y_ARQUITECTURA.md)
-- [Brochure Ejecutivo Imprimible (A4)](docs/brochure_ecosystem.html)
+> La documentación técnica extendida (modelo de datos, arquitectura y guías operativas) se mantiene en **BookStack**.
