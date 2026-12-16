@@ -8,6 +8,8 @@ FeedbackCategory = Literal["APRECIACION", "BUG", "MEJORA_UX"]
 
 
 class FeedbackCreateInput(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     evaluator_name: str = Field(..., min_length=2, max_length=100)
     evaluator_team: Optional[str] = Field(default=None, max_length=80)
     role_tested: RoleTested

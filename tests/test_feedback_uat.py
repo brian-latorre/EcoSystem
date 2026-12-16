@@ -109,6 +109,18 @@ def test_feedback_validation_rejects_invalid_payloads_with_422():
             client.post("/api/v1/feedback", json={**base, "description": "abc"}).status_code
             == 422
         )
+        assert (
+            client.post("/api/v1/feedback", json={**base, "evaluator_name": " a "}).status_code
+            == 422
+        )
+        assert (
+            client.post("/api/v1/feedback", json={**base, "description": "  abc  "}).status_code
+            == 422
+        )
+
+        blank_team = client.post("/api/v1/feedback", json={**base, "evaluator_team": "   "})
+        assert blank_team.status_code == 201
+        assert blank_team.json()["evaluator_team"] is None
     finally:
         app.dependency_overrides.clear()
 
