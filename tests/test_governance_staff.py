@@ -107,3 +107,53 @@ def test_duplicate_staff_email_returns_conflict_and_deactivate_works():
         assert target["is_active"] is False
     finally:
         app.dependency_overrides.clear()
+
+
+def test_activate_staff_and_rbac():
+    client = _build_test_client()
+    headers = _admin_headers()
+    try:
+        created = client.post(
+            "/api/v1/governance/staff",
+            headers=headers,
+            json={
+                "full_name": "Pedro Quispe",
+                "email": "pedro.sup@rimac.gob.pe",
+                "password": "secret123",
+                "role": "SUPERVISOR",
+                "zone_sector": "Rímac Norte",
+            },
+        )
+        assert created.status_code == 201
+        staff_id = created.json()["id"]
+
+        deactivated = client.delete(f"/api/v1/governance/staff/{staff_id}", headers=headers)
+        assert deactivated.status_code == 200
+
+        # Sin token -> 401; rol no ADMIN -> 403
+        assert client.patch(f"/api/v1/governance/staff/{staff_id}/activate").status_code == 401
+        coord_token = create_access_token(50, "COORDINADOR", "coord@rimac.pe")
+        assert (
+            client.patch(
+                f"/api/v1/governance/staff/{staff_id}/activate",
+                headers={"Authorization": f"Bearer {coord_token}"},
+            ).status_code
+            == 403
+        )
+
+        # Reactivación por ADMIN -> 200 y estado activo
+        reactivated = client.patch(
+            f"/api/v1/governance/staff/{staff_id}/activate",
+            headers=headers,
+        )
+        assert reactivated.status_code == 200
+
+        staff_list = client.get("/api/v1/governance/staff", headers=headers).json()
+        target = next(s for s in staff_list if s["id"] == staff_id)
+        assert target["is_active"] is True
+
+        # Usuario inexistente -> 404
+        missing = client.patch("/api/v1/governance/staff/99999/activate", headers=headers)
+        assert missing.status_code == 404
+    finally:
+        app.dependency_overrides.clear()

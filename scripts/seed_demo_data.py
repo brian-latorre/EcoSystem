@@ -1,7 +1,10 @@
+import base64
 from datetime import datetime, timezone
 from pathlib import Path
+import struct
 import sys
 from typing import Optional
+import zlib
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -17,24 +20,42 @@ from app.modules.plant.models import PlantProcessingRecord
 from app.modules.rewards.models import WalletTransaction, WalletTransactionType
 
 
+def _build_local_png_data_uri(r: int, g: int, b: int, width: int = 120, height: int = 80) -> str:
+    """Genera un PNG local compacto en Data URI sin dependencias externas."""
+    def _chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    raw_row = b"\x00" + bytes([r, g, b]) * width
+    raw_data = raw_row * height
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    png_bytes = (
+        b"\x89PNG\r\n\x1a\n"
+        + _chunk(b"IHDR", ihdr)
+        + _chunk(b"IDAT", zlib.compress(raw_data, level=9))
+        + _chunk(b"IEND", b"")
+    )
+    encoded = base64.b64encode(png_bytes).decode("ascii")
+    return f"data:image/png;base64,{encoded}"
+
+
 DEMO_WASTE_REPORTS = [
     {
         "description": "Acumulación de bolsas de residuos domésticos junto al poste de alumbrado.",
-        "photo_evidence_url": "https://placehold.co/600x400/e2e8f0/0f172a?text=Evidencia+Alcazar",
+        "photo_evidence_url": _build_local_png_data_uri(226, 232, 240),
         "address_reference": "Av. Samuel Alcázar cdra. 4, Rímac",
         "latitude": -12.0278,
         "longitude": -77.0312,
     },
     {
         "description": "Residuos de cartón y envases plásticos abandonados en la esquina peatonal.",
-        "photo_evidence_url": "https://placehold.co/600x400/e2e8f0/0f172a?text=Evidencia+Trujillo",
+        "photo_evidence_url": _build_local_png_data_uri(209, 250, 229),
         "address_reference": "Jr. Trujillo cdra. 5, Rímac",
         "latitude": -12.0394,
         "longitude": -77.0285,
     },
     {
         "description": "Restos de poda y desechos reciclables fuera de horario de recolección.",
-        "photo_evidence_url": "https://placehold.co/600x400/e2e8f0/0f172a?text=Evidencia+Parque+Maestro",
+        "photo_evidence_url": _build_local_png_data_uri(254, 243, 199),
         "address_reference": "Parque del Maestro, Av. Alcázar, Rímac",
         "latitude": -12.0268,
         "longitude": -77.0321,
@@ -114,12 +135,19 @@ def _seed_waste_reports(db: Session, citizen_id: int) -> int:
     for rep in DEMO_WASTE_REPORTS:
         existing = db.execute(
             text(
-                "SELECT id FROM abandoned_waste_reports "
+                "SELECT id, photo_evidence_url FROM abandoned_waste_reports "
                 "WHERE address_reference = :addr AND description = :desc"
             ),
             {"addr": rep["address_reference"], "desc": rep["description"]},
         ).first()
         if existing:
+            if str(existing[1] or "").startswith("https://placehold.co/"):
+                db.execute(
+                    text(
+                        "UPDATE abandoned_waste_reports SET photo_evidence_url = :photo WHERE id = :id"
+                    ),
+                    {"photo": rep["photo_evidence_url"], "id": existing[0]},
+                )
             continue
 
         if is_postgres:

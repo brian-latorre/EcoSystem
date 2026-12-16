@@ -5,6 +5,7 @@ from app.core.database import get_db
 from app.modules.auth.security import decode_access_token
 from app.modules.rewards.repository import RewardRepository
 from app.modules.rewards.schemas import (
+    CouponValidationResponse,
     RedeemRequest,
     RedeemResponse,
     RewardCreateInput,
@@ -13,8 +14,10 @@ from app.modules.rewards.schemas import (
     WalletSummaryResponse,
 )
 from app.modules.rewards.service import (
+    CouponAlreadyUsedError,
     InsufficientPointsError,
     OutOfStockError,
+    RedemptionNotFoundError,
     RewardAlreadyExistsError,
     RewardNotFoundError,
     RewardService,
@@ -166,6 +169,29 @@ def redeem_reward_item(
             detail=str(exc),
         ) from exc
     except (OutOfStockError, InsufficientPointsError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/redemptions/{coupon_code}/validate",
+    response_model=CouponValidationResponse,
+)
+def validate_redemption_coupon(
+    coupon_code: str,
+    _claims: Dict = Depends(require_catalog_admin),
+    service: RewardService = Depends(get_reward_service),
+):
+    try:
+        return service.validate_redemption_coupon(coupon_code)
+    except RedemptionNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except CouponAlreadyUsedError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),

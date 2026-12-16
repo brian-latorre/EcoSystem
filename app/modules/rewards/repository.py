@@ -68,6 +68,17 @@ class RewardRepository:
         )
         return list(self._db.scalars(stmt).all())
 
+    def get_redemption_by_coupon(self, coupon_code: str) -> Optional[RewardRedemption]:
+        normalized = coupon_code.strip().upper()
+        stmt = select(RewardRedemption).where(RewardRedemption.coupon_code == normalized)
+        return self._db.scalar(stmt)
+
+    def mark_redemption_delivered(self, redemption: RewardRedemption) -> RewardRedemption:
+        redemption.status = RedemptionStatus.ENTREGADO.value
+        self._db.commit()
+        self._db.refresh(redemption)
+        return redemption
+
     def add_wallet_transaction(
         self,
         user_id: int,

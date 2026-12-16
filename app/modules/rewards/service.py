@@ -1,8 +1,9 @@
 import uuid
 from typing import List
-from app.modules.rewards.models import RewardItem
+from app.modules.rewards.models import RedemptionStatus, RewardItem
 from app.modules.rewards.repository import RewardRepository
 from app.modules.rewards.schemas import (
+    CouponValidationResponse,
     RedeemResponse,
     RewardCreateInput,
     RewardItemResponse,
@@ -34,6 +35,14 @@ class RewardAlreadyExistsError(RewardDomainError):
 
 
 class WalletUserNotFoundError(RewardDomainError):
+    pass
+
+
+class RedemptionNotFoundError(RewardDomainError):
+    pass
+
+
+class CouponAlreadyUsedError(RewardDomainError):
     pass
 
 
@@ -124,4 +133,26 @@ class RewardService:
             remaining_balance=remaining_balance,
             status=redemption.status,
             created_at=redemption.created_at,
+        )
+
+    def validate_redemption_coupon(self, coupon_code: str) -> CouponValidationResponse:
+        redemption = self._repository.get_redemption_by_coupon(coupon_code)
+        if not redemption:
+            raise RedemptionNotFoundError(f"Cupón {coupon_code} no encontrado")
+        if redemption.status in (
+            RedemptionStatus.ENTREGADO.value,
+            RedemptionStatus.ANULADO.value,
+        ) or redemption.status != RedemptionStatus.EMITIDO.value:
+            raise CouponAlreadyUsedError("El cupón ya fue utilizado o anulado")
+
+        updated = self._repository.mark_redemption_delivered(redemption)
+        reward = self._repository.get_reward_by_id(updated.reward_id)
+        reward_name = reward.name if reward else "Beneficio municipal"
+        return CouponValidationResponse(
+            coupon_code=updated.coupon_code,
+            reward_id=updated.reward_id,
+            reward_name=reward_name,
+            points_spent=updated.points_spent,
+            status=updated.status,
+            created_at=updated.created_at,
         )

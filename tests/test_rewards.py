@@ -274,3 +274,56 @@ def test_redeem_edge_cases_insufficient_points_out_of_stock_and_not_found():
         assert missing_res.status_code == 404
     finally:
         app.dependency_overrides.clear()
+
+
+def test_validate_coupon_success_and_double_use_conflict():
+    client, _session_maker, citizen_token, admin_token, _citizen_id = _setup_rewards_test_env()
+    try:
+        catalog = client.get("/api/v1/rewards/catalog").json()
+        bag = next(item for item in catalog if item["code"] == "REW-ECO-BAG")
+
+        redeem_res = client.post(
+            "/api/v1/rewards/redeem",
+            json={"reward_id": bag["id"]},
+            headers={"Authorization": f"Bearer {citizen_token}"},
+        )
+        assert redeem_res.status_code == 201
+        coupon_code = redeem_res.json()["coupon_code"]
+
+        # Sin token -> 401; ciudadano -> 403
+        assert client.post(f"/api/v1/rewards/redemptions/{coupon_code}/validate").status_code == 401
+        assert (
+            client.post(
+                f"/api/v1/rewards/redemptions/{coupon_code}/validate",
+                headers={"Authorization": f"Bearer {citizen_token}"},
+            ).status_code
+            == 403
+        )
+
+        # Primera validación por SUPERVISOR -> 200 ENTREGADO
+        sup_token = create_access_token(77, UserRole.SUPERVISOR.value, "sup@rimac.pe")
+        val_res = client.post(
+            f"/api/v1/rewards/redemptions/{coupon_code}/validate",
+            headers={"Authorization": f"Bearer {sup_token}"},
+        )
+        assert val_res.status_code == 200
+        body = val_res.json()
+        assert body["coupon_code"] == coupon_code
+        assert body["reward_name"] == bag["name"]
+        assert body["status"] == "ENTREGADO"
+
+        # Segunda validación -> 409 Conflict
+        dup_res = client.post(
+            f"/api/v1/rewards/redemptions/{coupon_code}/validate",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert dup_res.status_code == 409
+
+        # Cupón inexistente -> 404
+        not_found_res = client.post(
+            "/api/v1/rewards/redemptions/ECO-CANJE-NOEXISTE/validate",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert not_found_res.status_code == 404
+    finally:
+        app.dependency_overrides.clear()

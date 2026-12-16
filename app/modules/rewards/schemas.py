@@ -96,3 +96,12 @@ class WalletSummaryResponse(BaseModel):
     eco_points_balance: int
     transactions: List[WalletTransactionResponse]
     redemptions: List[RewardRedemptionResponse]
+
+
+class CouponValidationResponse(BaseModel):
+    coupon_code: str
+    reward_id: int
+    reward_name: str
+    points_spent: int
+    status: str
+    created_at: datetime
