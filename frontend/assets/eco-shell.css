@@ -106,6 +106,7 @@ body:not(.eco-public-page) > footer {
 .eco-nav-brand svg {
   width: 1.5rem;
   height: 1.5rem;
+  color: var(--eco-green);
   flex-shrink: 0;
 }
 

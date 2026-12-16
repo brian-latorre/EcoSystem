@@ -56,10 +56,9 @@
     brand.className = "eco-nav-brand";
     brand.href = ROLE_HOME[user.role] || "index.html";
     brand.innerHTML =
-      '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
-      '<rect x="2" y="2" width="20" height="20" rx="4" fill="#047857"></rect>' +
-      '<path d="M7 8H17M7 12H14M7 16H17" stroke="#FFFFFF" stroke-width="2" stroke-linecap="square"></path>' +
-      "</svg>";
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14z"></path>' +
+      '<path d="M5 19c2-4 5-7 9-9"></path></svg>';
     const label = document.createElement("span");
     label.textContent = "EcoSystem";
     const district = document.createElement("span");

@@ -13,12 +13,14 @@
     <header class="h-[60px] bg-white border-b border-[#E2E8F0]">
       <div class="max-w-[1280px] mx-auto h-full px-6 flex items-center justify-between gap-4">
         <div class="flex items-center gap-2.5">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0">
-            <rect x="2" y="2" width="20" height="20" rx="4" fill="#047857"></rect>
-            <path d="M7 8H17M7 12H14M7 16H17" stroke="#FFFFFF" stroke-width="2" stroke-linecap="square"></path>
+          <svg class="w-7 h-7 text-[#047857] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14z"></path>
+            <path d="M5 19c2-4 5-7 9-9"></path>
           </svg>
-          <span class="text-[15px] font-semibold text-[#0F172A] tracking-tight">EcoSystem</span>
-          <span class="text-xs font-medium text-[#475569] bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 rounded-[6px]">Municipalidad del Rímac</span>
+          <div class="flex flex-col leading-tight">
+            <span class="text-[17px] font-bold text-[#0F172A] tracking-tight">EcoSystem</span>
+            <span class="text-xs font-medium text-[#475569]">Municipalidad del Rímac</span>
+          </div>
         </div>
 
         <div class="flex items-center gap-3">
@@ -29,10 +31,6 @@
             </svg>
             <span>Reportar problema</span>
           </button>
-          <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-[#0F172A] bg-[#ECFDF5] border border-[#E2E8F0] px-2.5 py-1 rounded-[6px]">
-            <span class="w-1.5 h-1.5 rounded-full bg-[#059669]" aria-hidden="true"></span>
-            <span>Servicio activo · Rímac</span>
-          </span>
         </div>
       </div>
     </header>
@@ -41,13 +39,12 @@
       <div class="w-full max-w-[1200px] grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
         <section aria-labelledby="hero-title" class="lg:col-span-7 flex flex-col gap-6">
           <div class="flex flex-col gap-3">
-            <span class="inline-flex w-fit items-center gap-2 rounded-[6px] bg-[#ECFDF5] text-[#065F46] border border-[#E2E8F0] px-3 py-1 text-xs font-medium">
-              <span class="w-1.5 h-1.5 rounded-full bg-[#047857]" aria-hidden="true"></span>
-              <span>Gestión ambiental vecinal</span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-[#047857]">
+              Gestión ambiental vecinal
             </span>
 
             <h1 id="hero-title" class="text-3xl sm:text-5xl font-bold tracking-tight text-[#0F172A] leading-tight">
-              Reciclaje y limpieza urbana en tiempo real.
+              Reciclaje y limpieza urbana en el Rímac.
             </h1>
 
             <p class="text-[15px] text-[#475569] max-w-xl leading-relaxed">
@@ -57,7 +54,7 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <article class="bg-white border border-[#E2E8F0] rounded-[8px] p-4 flex flex-col gap-1">
-              <span class="text-lg font-bold text-[#047857]">Mapa en vivo</span>
+              <span class="text-lg font-bold text-[#047857]">Mapa distrital</span>
               <h2 class="text-sm font-semibold text-[#0F172A]">Puntos de acopio</h2>
             </article>
 
@@ -72,24 +69,17 @@
             </article>
           </div>
 
-          <div class="bg-white border border-[#E2E8F0] rounded-[8px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="flex items-center gap-3.5">
-              <div class="w-10 h-10 rounded-[6px] bg-[#047857] text-white flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14z"></path>
-                  <path d="M5 19c2-4 5-7 9-9"></path>
-                </svg>
-              </div>
-              <div class="flex flex-col">
-                <span class="text-[15px] font-semibold text-[#0F172A]">Red Distrital Rímac</span>
-                <span class="text-[13px] text-[#475569]">Rímac Centro · Alameda de los Descalzos · Av. Alcázar · Caquetá</span>
-              </div>
+          <div class="bg-white border border-[#E2E8F0] rounded-[8px] p-5 flex items-center gap-3.5">
+            <div class="w-10 h-10 rounded-[6px] bg-[#047857] text-white flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 19c0-8 5-13 14-14 0 9-5 14-14 14z"></path>
+                <path d="M5 19c2-4 5-7 9-9"></path>
+              </svg>
             </div>
-
-            <span class="inline-flex items-center gap-1.5 rounded-[6px] bg-[#ECFDF5] border border-[#E2E8F0] text-[#0F172A] px-2.5 py-1 text-xs font-medium shrink-0 self-start sm:self-center">
-              <span class="w-1.5 h-1.5 rounded-full bg-[#059669]" aria-hidden="true"></span>
-              <span>En línea</span>
-            </span>
+            <div class="flex flex-col">
+              <span class="text-[15px] font-semibold text-[#0F172A]">Red Distrital Rímac</span>
+              <span class="text-[13px] text-[#475569]">Rímac Centro · Alameda de los Descalzos · Av. Alcázar · Caquetá</span>
+            </div>
           </div>
         </section>
 
