@@ -6,45 +6,71 @@
   <title>EcoSystem - Panel Municipal</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="assets/eco-shell.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    .leaflet-container {
+      z-index: 1;
+    }
+    .mon-stop-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 9999px;
+      background-color: #059669;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 11px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.3);
+    }
+    .mon-garage-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background-color: #0f172a;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 11px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+    }
+  </style>
 </head>
 <body class="bg-[#F1F5F9] text-[#0F172A] min-h-screen antialiased">
   <main class="max-w-7xl mx-auto space-y-5">
     <header class="bg-white rounded-xl border border-[#E2E8F0] px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">Panel Municipal</h1>
+          <h1 id="pageTitle" class="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">Panel Municipal</h1>
           <span id="adminBadge" class="text-xs font-medium text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 rounded-full">
             Administración Rímac
           </span>
         </div>
-        <p class="text-xs sm:text-sm text-[#475569] mt-0.5">Políticas de reciclaje, nómina de personal operativo y atención de denuncias vecinales.</p>
+        <p id="pageSubtitle" class="text-xs sm:text-sm text-[#475569] mt-0.5">Resumen ambiental, monitoreo de rutas, políticas de reciclaje, personal y denuncias vecinales.</p>
       </div>
       <button id="refreshAllBtn" type="button" class="inline-flex items-center gap-1.5 bg-[#047857] hover:bg-[#065F46] text-white px-4 py-2 rounded-lg text-xs font-semibold transition shrink-0">
         Actualizar panel
       </button>
     </header>
 
-    <section class="bg-white rounded-xl border border-[#E2E8F0] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0]">
-      <div class="px-5 py-3.5">
-        <p class="text-xs font-medium text-[#475569]">Umbral de llenado activo</p>
-        <p id="kpiThreshold" class="text-2xl font-bold text-[#0F172A] mt-0.5">3</p>
-      </div>
-      <div class="px-5 py-3.5">
-        <p class="text-xs font-medium text-[#475569]">Personal operativo activo</p>
-        <p id="kpiStaff" class="text-2xl font-bold text-[#047857] mt-0.5">0</p>
-      </div>
-      <div class="px-5 py-3.5">
-        <p class="text-xs font-medium text-[#475569]">Denuncias pendientes</p>
-        <p id="kpiReports" class="text-2xl font-bold text-amber-600 mt-0.5">0</p>
-      </div>
-    </section>
-
     <div id="adminToast" role="status" aria-live="polite" class="hidden rounded-lg px-4 py-2.5 text-xs font-medium"></div>
 
     <div class="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
       <div role="tablist" aria-label="Secciones del panel municipal" class="flex flex-wrap border-b border-[#E2E8F0] bg-[#F8FAFC] px-3 pt-2 gap-1">
-        <button type="button" role="tab" data-tab="policies" aria-selected="true" class="admin-tab px-4 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-[#047857] text-[#047857] bg-white">
-          Políticas y Umbral
+        <button type="button" role="tab" data-tab="dashboard" aria-selected="false" class="admin-tab px-4 py-2.5 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-[#475569] hover:text-[#0F172A]">
+          Resumen Ambiental
+        </button>
+        <button type="button" role="tab" data-tab="monitoring" aria-selected="false" class="admin-tab px-4 py-2.5 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-[#475569] hover:text-[#0F172A]">
+          Monitoreo de Rutas
+        </button>
+        <button type="button" role="tab" data-tab="containers" aria-selected="false" class="admin-tab px-4 py-2.5 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-[#475569] hover:text-[#0F172A]">
+          Contenedores y Políticas
         </button>
         <button type="button" role="tab" data-tab="staff" aria-selected="false" class="admin-tab px-4 py-2.5 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-[#475569] hover:text-[#0F172A]">
           Personal Operativo
@@ -54,48 +80,210 @@
         </button>
       </div>
 
-      <section id="tab-policies" class="admin-panel p-5 space-y-6">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div class="bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] p-5 space-y-3">
-            <div>
-              <h2 class="text-sm font-bold text-[#0F172A]">Umbral de reportes de contenedores</h2>
-              <p class="text-xs text-[#475569] mt-0.5">Cantidad mínima de reportes vecinales distintos para marcar un contenedor como lleno e incluirlo en la ruta del camión.</p>
+      <!-- TAB 1: RESUMEN AMBIENTAL -->
+      <section id="tab-dashboard" class="admin-panel hidden p-5 space-y-5">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="bg-[#ECFDF5]/60 border border-[#A7F3D0] rounded-xl p-4">
+            <p class="text-xs font-medium text-[#065F46]">Material reciclado</p>
+            <p id="dashTotalKg" class="text-2xl font-bold text-[#047857] mt-1">0.0 kg</p>
+          </div>
+          <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4">
+            <p class="text-xs font-medium text-[#475569]">CO₂ evitado</p>
+            <p id="dashTotalCo2" class="text-2xl font-bold text-[#0F172A] mt-1">0.0 kg</p>
+          </div>
+          <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4">
+            <p class="text-xs font-medium text-[#475569]">Contenedores llenos</p>
+            <p id="dashContainersSummary" class="text-2xl font-bold text-[#0F172A] mt-1">0 / 0</p>
+          </div>
+          <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4">
+            <p class="text-xs font-medium text-[#475569]">Denuncias pendientes</p>
+            <p id="dashPendingReports" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4 space-y-3">
+            <h2 class="text-sm font-bold text-[#0F172A]">Reciclaje por material</h2>
+            <div id="dashMaterialsList" class="space-y-2.5 text-xs"></div>
+          </div>
+
+          <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4 space-y-3">
+            <h2 class="text-sm font-bold text-[#0F172A]">Bolsas Drop &amp; Go</h2>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div class="bg-white border border-[#E2E8F0] rounded-lg p-3">
+                <p class="text-[#475569]">Registradas</p>
+                <p id="dashPkgReg" class="text-lg font-bold text-[#0F172A] mt-0.5">0</p>
+              </div>
+              <div class="bg-white border border-[#E2E8F0] rounded-lg p-3">
+                <p class="text-[#475569]">Recolectadas</p>
+                <p id="dashPkgRec" class="text-lg font-bold text-amber-600 mt-0.5">0</p>
+              </div>
+              <div class="bg-white border border-[#E2E8F0] rounded-lg p-3">
+                <p class="text-[#475569]">Procesadas</p>
+                <p id="dashPkgProc" class="text-lg font-bold text-[#047857] mt-0.5">0</p>
+              </div>
+              <div class="bg-white border border-[#E2E8F0] rounded-lg p-3">
+                <p class="text-[#475569]">Rechazadas</p>
+                <p id="dashPkgRech" class="text-lg font-bold text-rose-600 mt-0.5">0</p>
+              </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2.5 pt-1">
-              <input id="threshVal" type="number" min="1" max="50" step="1" value="3" class="w-32 bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-sm font-semibold text-[#0F172A]">
-              <button id="saveThreshBtn" type="button" class="bg-[#047857] hover:bg-[#065F46] text-white px-4 py-2 rounded-lg text-xs font-semibold transition">
-                Guardar umbral
+          </div>
+
+          <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4 space-y-3">
+            <h2 class="text-sm font-bold text-[#0F172A]">Billetera y Recompensas</h2>
+            <div class="space-y-2 text-xs">
+              <div class="bg-white border border-[#E2E8F0] rounded-lg p-3 flex items-center justify-between">
+                <span class="text-[#475569]">Canjes realizados</span>
+                <span id="dashRedemptions" class="font-bold text-[#0F172A]">0</span>
+              </div>
+              <div class="bg-white border border-[#E2E8F0] rounded-lg p-3 flex items-center justify-between">
+                <span class="text-[#475569]">Puntos canjeados</span>
+                <span id="dashPointsRedeemed" class="font-bold text-[#047857]">0 pts</span>
+              </div>
+              <div class="bg-white border border-[#E2E8F0] rounded-lg p-3 flex items-center justify-between">
+                <span class="text-[#475569]">Beneficios activos</span>
+                <span id="dashActiveRewards" class="font-bold text-[#0F172A]">0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: MONITOREO DE RUTAS -->
+      <section id="tab-monitoring" class="admin-panel hidden p-5 space-y-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5">
+            <p class="text-xs font-medium text-[#475569]">Paradas pendientes</p>
+            <p id="monStopsCount" class="text-xl font-bold text-[#0F172A] mt-0.5">0</p>
+          </div>
+          <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5">
+            <p class="text-xs font-medium text-[#475569]">Distancia del circuito</p>
+            <p id="monDistanceKm" class="text-xl font-bold text-[#047857] mt-0.5">0.0 km</p>
+          </div>
+          <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5">
+            <p class="text-xs font-medium text-[#475569]">Duración estimada</p>
+            <p id="monMinutes" class="text-xl font-bold text-[#0F172A] mt-0.5">0 min</p>
+          </div>
+          <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5">
+            <p class="text-xs font-medium text-[#475569]">Estado de contenedores</p>
+            <p id="monContainerStatus" class="text-sm font-bold text-[#0F172A] mt-1">0 disponibles · 0 llenos</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+          <div class="lg:col-span-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3 space-y-2">
+            <div id="monitoringMap" class="h-[420px] w-full rounded-lg"></div>
+            <div class="flex flex-wrap items-center gap-4 px-1 text-xs text-[#475569]">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-4 h-1 bg-[#059669] rounded inline-block"></span>
+                Ruta de recolección
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-4 h-0.5 border-t-2 border-dashed border-[#64748B] inline-block"></span>
+                Retorno a cochera
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#059669] inline-block"></span>
+                Contenedor lleno
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#94A3B8] inline-block"></span>
+                Disponible
+              </span>
+            </div>
+          </div>
+
+          <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4 space-y-3 flex flex-col">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold text-[#0F172A]">Paradas de la ruta diaria</h2>
+              <span class="text-[11px] text-[#64748B]">Solo lectura</span>
+            </div>
+            <div id="monStopsList" class="space-y-2 overflow-y-auto max-h-[400px] pr-1 text-xs">
+              Cargando ruta...
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: CONTENEDORES Y POLÍTICAS -->
+      <section id="tab-containers" class="admin-panel hidden p-5 space-y-6">
+        <div id="globalPoliciesBlock" class="space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] p-5 space-y-3">
+              <div>
+                <h2 class="text-sm font-bold text-[#0F172A]">Umbral global de reportes</h2>
+                <p class="text-xs text-[#475569] mt-0.5">Cantidad mínima de reportes vecinales distintos para marcar un contenedor como lleno cuando no tenga un umbral propio.</p>
+              </div>
+              <div class="flex flex-wrap items-end gap-3 pt-1">
+                <div>
+                  <label for="threshVal" class="block text-xs font-medium text-[#475569] mb-1">Reportes requeridos</label>
+                  <input id="threshVal" type="number" min="1" max="50" step="1" value="3" class="w-32 bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-sm font-semibold text-[#0F172A]">
+                </div>
+                <button id="saveThreshBtn" type="button" class="bg-[#047857] hover:bg-[#065F46] text-white px-4 py-2 rounded-lg text-xs font-semibold transition">
+                  Guardar umbral
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] p-5 space-y-3">
+              <div>
+                <h2 class="text-sm font-bold text-[#0F172A]">Multiplicadores de puntos por material</h2>
+                <p class="text-xs text-[#475569] mt-0.5">Define cuántos puntos ecológicos y cuánto ahorro ambiental acredita cada kilogramo verificado en planta.</p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label for="matType" class="block text-xs font-medium text-[#475569] mb-1">Material</label>
+                  <select id="matType" class="w-full bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs font-medium text-[#0F172A]">
+                    <option value="PLASTICO">Plástico</option>
+                    <option value="PAPEL">Papel</option>
+                    <option value="VIDRIO">Vidrio</option>
+                    <option value="METAL">Metal</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="matPts" class="block text-xs font-medium text-[#475569] mb-1">Puntos por kg</label>
+                  <input id="matPts" type="number" min="1" value="5" class="w-full bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs text-[#0F172A]">
+                </div>
+                <div>
+                  <label for="matCo2" class="block text-xs font-medium text-[#475569] mb-1">CO₂ evitado (kg por kg)</label>
+                  <input id="matCo2" type="number" min="0" step="0.05" value="1.45" class="w-full bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs text-[#0F172A]">
+                </div>
+              </div>
+              <button id="saveMultBtn" type="button" class="bg-[#047857] hover:bg-[#065F46] text-white px-4 py-2 rounded-lg text-xs font-semibold transition">
+                Guardar tarifa
               </button>
             </div>
           </div>
 
-          <div class="bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] p-5 space-y-3">
-            <div>
-              <h2 class="text-sm font-bold text-[#0F172A]">Puntos por kilogramo de material</h2>
-              <p class="text-xs text-[#475569] mt-0.5">Define cuántos puntos ecológicos y cuánto ahorro ambiental acredita cada kilogramo verificado en planta.</p>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <select id="matType" class="bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs font-medium text-[#0F172A]">
-                <option value="PLASTICO">Plástico</option>
-                <option value="PAPEL">Papel</option>
-                <option value="VIDRIO">Vidrio</option>
-                <option value="METAL">Metal</option>
-              </select>
-              <input id="matPts" type="number" min="1" value="5" placeholder="Puntos / kg" class="bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs text-[#0F172A]">
-              <input id="matCo2" type="number" min="0.1" step="0.05" value="1.45" placeholder="kg CO2 / kg" class="bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs text-[#0F172A]">
-            </div>
-            <button id="saveMultBtn" type="button" class="bg-[#047857] hover:bg-[#065F46] text-white px-4 py-2 rounded-lg text-xs font-semibold transition">
-              Guardar tarifa
-            </button>
+          <div class="space-y-2.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-[#475569]">Tarifas vigentes por material</h3>
+            <div id="multipliersList" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"></div>
           </div>
         </div>
 
-        <div class="space-y-2.5">
-          <h3 class="text-xs font-semibold uppercase tracking-wide text-[#475569]">Tarifas vigentes por material</h3>
-          <div id="multipliersList" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"></div>
+        <div class="space-y-3 pt-2 border-t border-[#E2E8F0]">
+          <div>
+            <h2 class="text-sm font-bold text-[#0F172A]">Calibración individual de contenedores</h2>
+            <p class="text-xs text-[#475569] mt-0.5">Ajusta cuántos reportes necesita cada contenedor para pasar a estado lleno, o déjalo vacío para usar el umbral global.</p>
+          </div>
+          <div class="overflow-x-auto border border-[#E2E8F0] rounded-xl bg-white">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#F8FAFC] text-[#475569] border-b border-[#E2E8F0]">
+                <tr>
+                  <th class="px-3.5 py-2.5 font-semibold">Contenedor</th>
+                  <th class="px-3.5 py-2.5 font-semibold">Estado</th>
+                  <th class="px-3.5 py-2.5 font-semibold">Reportes actuales</th>
+                  <th class="px-3.5 py-2.5 font-semibold">Umbral propio</th>
+                  <th class="px-3.5 py-2.5 font-semibold text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="containersTableBody" class="divide-y divide-[#E2E8F0]"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
+      <!-- TAB 4: PERSONAL OPERATIVO -->
       <section id="tab-staff" class="admin-panel hidden p-5 space-y-5">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form id="staffForm" class="lg:col-span-5 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] p-5 space-y-3.5">
@@ -154,6 +342,7 @@
         </div>
       </section>
 
+      <!-- TAB 5: DENUNCIAS VECINALES -->
       <section id="tab-reports" class="admin-panel hidden p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -172,15 +361,85 @@
   <script>
     const BASE_URL = window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
     const GOV_API = `${BASE_URL}/api/v1/governance`;
+    const ROUTES_API = `${BASE_URL}/api/v1/routes`;
+    const CONTAINERS_API = `${BASE_URL}/api/v1/containers`;
     const REPORTS_API = `${BASE_URL}/api/v1/waste-reports`;
 
-    function renderAdminSession() {
-      const raw = localStorage.getItem("ecosystem_user");
-      if (!raw) return;
+    const MATERIAL_LABELS = {
+      PLASTICO: "Plástico",
+      PAPEL: "Papel",
+      VIDRIO: "Vidrio",
+      METAL: "Metal"
+    };
+
+    const ROLE_CONFIG = {
+      ADMIN: {
+        title: "Panel Municipal",
+        subtitle: "Resumen ambiental, monitoreo de rutas, políticas de reciclaje, personal y denuncias vecinales.",
+        tabs: ["dashboard", "monitoring", "containers", "staff", "reports"],
+        defaultTab: "dashboard",
+        containersTabLabel: "Contenedores y Políticas",
+        showGlobalPolicies: true
+      },
+      COORDINADOR: {
+        title: "Coordinación Ambiental",
+        subtitle: "Seguimiento ambiental, atención de denuncias vecinales y calibración de contenedores.",
+        tabs: ["dashboard", "reports", "containers"],
+        defaultTab: "dashboard",
+        containersTabLabel: "Contenedores",
+        showGlobalPolicies: false
+      },
+      SUPERVISOR: {
+        title: "Supervisión de Flota y Rutas",
+        subtitle: "Seguimiento de la ruta diaria de recolección, paradas pendientes y estado ambiental.",
+        tabs: ["monitoring", "dashboard"],
+        defaultTab: "monitoring",
+        containersTabLabel: "Contenedores",
+        showGlobalPolicies: false
+      }
+    };
+
+    let currentRole = "ADMIN";
+    let monitoringMap = null;
+    let monitoringLayer = null;
+
+    function readUser() {
       try {
-        const user = JSON.parse(raw);
+        return JSON.parse(localStorage.getItem("ecosystem_user") || "null");
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function applyRoleLayout() {
+      const user = readUser();
+      if (user && user.role && ROLE_CONFIG[user.role]) {
+        currentRole = user.role;
+      }
+      if (user) {
         document.getElementById("adminBadge").textContent = `${user.full_name} · ${user.role}`;
-      } catch (e) {}
+      }
+
+      const cfg = ROLE_CONFIG[currentRole] || ROLE_CONFIG.ADMIN;
+      document.title = `EcoSystem - ${cfg.title}`;
+      document.getElementById("pageTitle").textContent = cfg.title;
+      document.getElementById("pageSubtitle").textContent = cfg.subtitle;
+
+      const globalBlock = document.getElementById("globalPoliciesBlock");
+      if (globalBlock) {
+        globalBlock.classList.toggle("hidden", !cfg.showGlobalPolicies);
+      }
+
+      document.querySelectorAll(".admin-tab").forEach((btn) => {
+        const key = btn.dataset.tab;
+        const visible = cfg.tabs.includes(key);
+        btn.classList.toggle("hidden", !visible);
+        if (key === "containers") {
+          btn.textContent = cfg.containersTabLabel;
+        }
+      });
+
+      activateTab(cfg.defaultTab);
     }
 
     function showToast(text, isError = false) {
@@ -193,12 +452,9 @@
 
     function getAuthHeaders(withJson = false) {
       const headers = withJson ? { "Content-Type": "application/json" } : {};
-      const raw = localStorage.getItem("ecosystem_user");
-      if (raw) {
-        try {
-          const user = JSON.parse(raw);
-          if (user.access_token) headers.Authorization = `Bearer ${user.access_token}`;
-        } catch (e) {}
+      const user = readUser();
+      if (user && user.access_token) {
+        headers.Authorization = `Bearer ${user.access_token}`;
       }
       return headers;
     }
@@ -207,20 +463,217 @@
       document.querySelectorAll(".admin-tab").forEach((btn) => {
         const isActive = btn.dataset.tab === tabKey;
         btn.setAttribute("aria-selected", String(isActive));
-        btn.className = isActive
-          ? "admin-tab px-4 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-[#047857] text-[#047857] bg-white"
-          : "admin-tab px-4 py-2.5 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-[#475569] hover:text-[#0F172A]";
+        if (!btn.classList.contains("hidden")) {
+          btn.className = isActive
+            ? "admin-tab px-4 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-[#047857] text-[#047857] bg-white"
+            : "admin-tab px-4 py-2.5 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-[#475569] hover:text-[#0F172A]";
+        }
       });
       document.querySelectorAll(".admin-panel").forEach((panel) => {
         panel.classList.toggle("hidden", panel.id !== `tab-${tabKey}`);
       });
+
+      if (tabKey === "monitoring" && monitoringMap) {
+        setTimeout(() => monitoringMap.invalidateSize(), 80);
+      }
     }
 
     document.querySelectorAll(".admin-tab").forEach((btn) => {
       btn.addEventListener("click", () => activateTab(btn.dataset.tab));
     });
 
+    async function loadDashboard() {
+      try {
+        const res = await fetch(`${GOV_API}/dashboard/summary`, { headers: getAuthHeaders() });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
+
+        document.getElementById("dashTotalKg").textContent = `${Number(data.total_kg_recycled || 0).toFixed(1)} kg`;
+        document.getElementById("dashTotalCo2").textContent = `${Number(data.total_co2_saved_kg || 0).toFixed(1)} kg`;
+        const cs = data.containers_summary || {};
+        document.getElementById("dashContainersSummary").textContent = `${cs.llenos || 0} / ${cs.total || 0}`;
+        document.getElementById("dashPendingReports").textContent = data.pending_waste_reports_count ?? 0;
+
+        const ps = data.packages_summary || {};
+        document.getElementById("dashPkgReg").textContent = ps.registrados ?? 0;
+        document.getElementById("dashPkgRec").textContent = ps.recolectados ?? 0;
+        document.getElementById("dashPkgProc").textContent = ps.procesados ?? 0;
+        document.getElementById("dashPkgRech").textContent = ps.rechazados ?? 0;
+
+        const rs = data.rewards_summary || {};
+        document.getElementById("dashRedemptions").textContent = rs.total_redemptions ?? 0;
+        document.getElementById("dashPointsRedeemed").textContent = `${rs.total_points_redeemed ?? 0} pts`;
+        document.getElementById("dashActiveRewards").textContent = rs.active_rewards_count ?? 0;
+
+        const matList = document.getElementById("dashMaterialsList");
+        matList.replaceChildren();
+        const byMat = data.kg_by_material || {};
+        const maxKg = Math.max(1, ...Object.values(byMat).map((v) => Number(v || 0)));
+
+        ["PLASTICO", "PAPEL", "VIDRIO", "METAL"].forEach((key) => {
+          const val = Number(byMat[key] || 0);
+          const pct = Math.min(100, Math.round((val / maxKg) * 100));
+
+          const row = document.createElement("div");
+          row.className = "space-y-1";
+          const head = document.createElement("div");
+          head.className = "flex items-center justify-between";
+          const label = document.createElement("span");
+          label.className = "font-medium text-[#0F172A]";
+          label.textContent = MATERIAL_LABELS[key] || key;
+          const num = document.createElement("span");
+          num.className = "font-bold text-[#047857]";
+          num.textContent = `${val.toFixed(1)} kg`;
+          head.append(label, num);
+
+          const track = document.createElement("div");
+          track.className = "w-full h-2 bg-white border border-[#E2E8F0] rounded-full overflow-hidden";
+          const bar = document.createElement("div");
+          bar.className = "h-full bg-[#059669] rounded-full";
+          bar.style.width = `${pct}%`;
+          track.appendChild(bar);
+
+          row.append(head, track);
+          matList.appendChild(row);
+        });
+      } catch (err) {
+        showToast(`No se pudo cargar el resumen ambiental: ${err.message}`, true);
+      }
+    }
+
+    function ensureMonitoringMap() {
+      if (monitoringMap) return;
+      monitoringMap = L.map("monitoringMap").setView([-12.033, -77.029], 14);
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        { maxZoom: 19, attribution: "Tiles &copy; Esri" }
+      ).addTo(monitoringMap);
+      monitoringLayer = L.layerGroup().addTo(monitoringMap);
+    }
+
+    async function loadMonitoring() {
+      try {
+        ensureMonitoringMap();
+        const [monRes, contRes] = await Promise.all([
+          fetch(`${ROUTES_API}/monitoring/summary`, { headers: getAuthHeaders() }),
+          fetch(`${CONTAINERS_API}/`, { headers: getAuthHeaders() })
+        ]);
+        const data = await monRes.json();
+        if (!monRes.ok) throw new Error(data.detail || `Error ${monRes.status}`);
+
+        const allContainers = contRes.ok ? await contRes.json() : [];
+
+        document.getElementById("monStopsCount").textContent = data.total_stops ?? 0;
+        document.getElementById("monDistanceKm").textContent = `${Number(data.total_distance_km || 0).toFixed(2)} km`;
+        document.getElementById("monMinutes").textContent = `${Math.round(Number(data.estimated_total_minutes || 0))} min`;
+
+        const cs = data.containers_status || {};
+        document.getElementById("monContainerStatus").textContent = `${cs.disponibles ?? 0} disponibles · ${cs.llenos ?? 0} llenos`;
+
+        monitoringLayer.clearLayers();
+        const bounds = [];
+
+        allContainers
+          .filter((c) => c.status === "DISPONIBLE")
+          .forEach((c) => {
+            const marker = L.circleMarker([c.latitude, c.longitude], {
+              radius: 7,
+              color: "#ffffff",
+              weight: 1.5,
+              fillColor: "#94A3B8",
+              fillOpacity: 0.9
+            });
+            marker.bindPopup(`${c.code} · ${c.address} (Disponible)`);
+            marker.addTo(monitoringLayer);
+            bounds.push([c.latitude, c.longitude]);
+          });
+
+        if (Array.isArray(data.route_geometry) && data.route_geometry.length >= 2) {
+          L.polyline(data.route_geometry, {
+            color: "#059669",
+            weight: 4,
+            opacity: 0.9
+          }).addTo(monitoringLayer);
+          data.route_geometry.forEach((pt) => bounds.push(pt));
+        }
+
+        if (Array.isArray(data.return_geometry) && data.return_geometry.length >= 2) {
+          L.polyline(data.return_geometry, {
+            color: "#64748B",
+            weight: 3,
+            dashArray: "6 6",
+            opacity: 0.85
+          }).addTo(monitoringLayer);
+          const depotPt = data.return_geometry[data.return_geometry.length - 1];
+          const depotIcon = L.divIcon({
+            className: "",
+            html: '<div class="mon-garage-pin">C</div>',
+            iconSize: [28, 28],
+            iconAnchor: [14, 14]
+          });
+          L.marker(depotPt, { icon: depotIcon })
+            .bindPopup("Cochera Municipal del Rímac")
+            .addTo(monitoringLayer);
+        }
+
+        const stopsList = document.getElementById("monStopsList");
+        stopsList.replaceChildren();
+        const stops = data.ordered_stops || [];
+
+        if (!stops.length) {
+          const empty = document.createElement("p");
+          empty.className = "text-[#475569] bg-white border border-[#E2E8F0] rounded-lg p-3 text-center";
+          empty.textContent = "No hay paradas pendientes en este momento.";
+          stopsList.appendChild(empty);
+        } else {
+          stops.forEach((stop) => {
+            const stopIcon = L.divIcon({
+              className: "",
+              html: `<div class="mon-stop-pin">${stop.sequence_order}</div>`,
+              iconSize: [26, 26],
+              iconAnchor: [13, 13]
+            });
+            L.marker([stop.latitude, stop.longitude], { icon: stopIcon })
+              .bindPopup(`${stop.sequence_order}. ${stop.container_code} — ${stop.address}`)
+              .addTo(monitoringLayer);
+            bounds.push([stop.latitude, stop.longitude]);
+
+            const item = document.createElement("div");
+            item.className = "bg-white border border-[#E2E8F0] rounded-lg p-3 space-y-1";
+            const top = document.createElement("div");
+            top.className = "flex items-center justify-between gap-2";
+            const code = document.createElement("span");
+            code.className = "font-bold text-[#0F172A]";
+            code.textContent = `${stop.sequence_order}. ${stop.container_code}`;
+            const eta = document.createElement("span");
+            eta.className = "text-[11px] font-semibold text-[#047857]";
+            eta.textContent = `ETA ${Math.round(stop.estimated_arrival_min)} min`;
+            top.append(code, eta);
+
+            const addr = document.createElement("p");
+            addr.className = "text-[#475569]";
+            addr.textContent = stop.address;
+
+            const leg = document.createElement("p");
+            leg.className = "text-[11px] text-[#64748B]";
+            leg.textContent = `Tramo: ${Number(stop.leg_distance_km || 0).toFixed(2)} km`;
+
+            item.append(top, addr, leg);
+            stopsList.appendChild(item);
+          });
+        }
+
+        if (bounds.length) {
+          monitoringMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+        }
+        setTimeout(() => monitoringMap.invalidateSize(), 100);
+      } catch (err) {
+        showToast(`No se pudo cargar el monitoreo de rutas: ${err.message}`, true);
+      }
+    }
+
     async function loadPolicies() {
+      if (currentRole !== "ADMIN") return;
       try {
         const res = await fetch(`${GOV_API}/policies`, { headers: getAuthHeaders() });
         const data = await res.json();
@@ -230,12 +683,11 @@
           (p) => p.param_key === "DEFAULT_CONTAINER_REPORT_THRESHOLD"
         );
         if (thresh) {
-          document.getElementById("kpiThreshold").textContent = thresh.param_value;
           document.getElementById("threshVal").value = thresh.param_value;
         }
 
         const multContainer = document.getElementById("multipliersList");
-        multContainer.innerHTML = "";
+        multContainer.replaceChildren();
         const multipliers = data.material_multipliers || [];
         if (!multipliers.length) {
           const empty = document.createElement("p");
@@ -250,15 +702,125 @@
           card.className = "bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-3";
           const mat = document.createElement("p");
           mat.className = "font-semibold text-[#0F172A]";
-          mat.textContent = m.material_type;
+          mat.textContent = MATERIAL_LABELS[m.material_type] || m.material_type;
           const pts = document.createElement("p");
           pts.className = "text-[#047857] font-bold mt-0.5";
           pts.textContent = `${m.points_per_kg} pts/kg`;
-          card.append(mat, pts);
+          const co2 = document.createElement("p");
+          co2.className = "text-[11px] text-[#475569] mt-0.5";
+          co2.textContent = `${Number(m.co2_saved_per_kg || 0).toFixed(2)} kg CO₂/kg`;
+          card.append(mat, pts, co2);
           multContainer.appendChild(card);
         });
       } catch (err) {
         showToast(`No se pudieron cargar las políticas: ${err.message}`, true);
+      }
+    }
+
+    async function loadContainersCalibration() {
+      if (currentRole !== "ADMIN" && currentRole !== "COORDINADOR") return;
+      const tbody = document.getElementById("containersTableBody");
+      tbody.replaceChildren();
+      try {
+        const res = await fetch(`${CONTAINERS_API}/`, { headers: getAuthHeaders() });
+        if (!res.ok) throw new Error(`Error ${res.status}`);
+        const containers = await res.json();
+
+        if (!containers.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 5;
+          td.className = "px-3.5 py-4 text-center text-[#64748B]";
+          td.textContent = "No hay contenedores registrados.";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+
+        containers.forEach((c) => {
+          const tr = document.createElement("tr");
+
+          const tdInfo = document.createElement("td");
+          tdInfo.className = "px-3.5 py-2.5";
+          const codeEl = document.createElement("p");
+          codeEl.className = "font-semibold text-[#0F172A]";
+          codeEl.textContent = `${c.code} · ${c.name}`;
+          const addrEl = document.createElement("p");
+          addrEl.className = "text-[11px] text-[#64748B]";
+          addrEl.textContent = c.address;
+          tdInfo.append(codeEl, addrEl);
+
+          const tdStatus = document.createElement("td");
+          tdStatus.className = "px-3.5 py-2.5";
+          const badge = document.createElement("span");
+          badge.className = c.status === "LLENO"
+            ? "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200"
+            : "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]";
+          badge.textContent = c.status;
+          tdStatus.appendChild(badge);
+
+          const tdReports = document.createElement("td");
+          tdReports.className = "px-3.5 py-2.5 font-medium text-[#0F172A]";
+          tdReports.textContent = String(c.current_reports_count ?? 0);
+
+          const tdInput = document.createElement("td");
+          tdInput.className = "px-3.5 py-2.5";
+          const input = document.createElement("input");
+          input.type = "number";
+          input.min = "1";
+          input.max = "50";
+          input.placeholder = "Global";
+          input.value = c.report_threshold !== null && c.report_threshold !== undefined ? c.report_threshold : "";
+          input.className = "w-24 bg-white border border-[#CBD5E1] rounded-md px-2.5 py-1 text-xs text-[#0F172A]";
+          tdInput.appendChild(input);
+
+          const tdActions = document.createElement("td");
+          tdActions.className = "px-3.5 py-2.5 text-right space-x-1.5";
+          const saveBtn = document.createElement("button");
+          saveBtn.type = "button";
+          saveBtn.textContent = "Guardar";
+          saveBtn.className = "bg-[#047857] hover:bg-[#065F46] text-white px-2.5 py-1 rounded-md text-[11px] font-semibold transition";
+          saveBtn.addEventListener("click", () => {
+            const rawVal = input.value.trim();
+            const parsed = rawVal === "" ? null : parseInt(rawVal, 10);
+            saveContainerThreshold(c.id, c.code, parsed);
+          });
+
+          const resetBtn = document.createElement("button");
+          resetBtn.type = "button";
+          resetBtn.textContent = "Usar global";
+          resetBtn.className = "bg-white hover:bg-[#F8FAFC] text-[#475569] border border-[#CBD5E1] px-2.5 py-1 rounded-md text-[11px] font-medium transition";
+          resetBtn.addEventListener("click", () => {
+            input.value = "";
+            saveContainerThreshold(c.id, c.code, null);
+          });
+
+          tdActions.append(saveBtn, resetBtn);
+          tr.append(tdInfo, tdStatus, tdReports, tdInput, tdActions);
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        showToast(`No se pudieron cargar los contenedores: ${err.message}`, true);
+      }
+    }
+
+    async function saveContainerThreshold(containerId, code, threshold) {
+      try {
+        const res = await fetch(`${CONTAINERS_API}/${containerId}/threshold`, {
+          method: "PATCH",
+          headers: getAuthHeaders(true),
+          body: JSON.stringify({ report_threshold: threshold })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
+        const msg = threshold === null
+          ? `Contenedor ${code} restaurado al umbral global.`
+          : `Umbral de ${code} actualizado a ${threshold} reportes.`;
+        showToast(msg);
+        await loadContainersCalibration();
+        await loadDashboard();
+      } catch (err) {
+        showToast(`No se pudo actualizar el umbral de ${code}: ${err.message}`, true);
       }
     }
 
@@ -270,8 +832,9 @@
           headers: getAuthHeaders(true),
           body: JSON.stringify({ param_value: val, description: "Umbral mínimo de reportes ciudadanos" })
         });
-        if (!res.ok) throw new Error(`Error ${res.status}`);
-        showToast(`Umbral de reportes actualizado a ${val}.`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
+        showToast(`Umbral global actualizado a ${val}.`);
         await loadPolicies();
       } catch (err) {
         showToast(`No se pudo actualizar el umbral: ${err.message}`, true);
@@ -288,8 +851,9 @@
           headers: getAuthHeaders(true),
           body: JSON.stringify({ material_type: mat, points_per_kg: pts, co2_saved_per_kg: co2 })
         });
-        if (!res.ok) throw new Error(`Error ${res.status}`);
-        showToast(`Tarifa de ${mat} actualizada a ${pts} pts/kg.`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
+        showToast(`Tarifa de ${MATERIAL_LABELS[mat] || mat} actualizada a ${pts} pts/kg.`);
         await loadPolicies();
       } catch (err) {
         showToast(`No se pudo guardar la tarifa: ${err.message}`, true);
@@ -297,13 +861,13 @@
     }
 
     async function loadStaff() {
+      if (currentRole !== "ADMIN") return;
       const tbody = document.getElementById("staffTableBody");
-      tbody.innerHTML = "";
+      tbody.replaceChildren();
       try {
         const res = await fetch(`${GOV_API}/staff`, { headers: getAuthHeaders() });
         if (!res.ok) throw new Error(`Error ${res.status}`);
         const staff = await res.json();
-        document.getElementById("kpiStaff").textContent = staff.filter((s) => s.is_active).length;
 
         if (!staff.length) {
           const tr = document.createElement("tr");
@@ -418,20 +982,20 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
         showToast(`Denuncia #${reportId} marcada como atendida.`);
-        await loadWasteReports();
+        await Promise.all([loadWasteReports(), loadDashboard()]);
       } catch (err) {
         showToast(`No se pudo cerrar la denuncia #${reportId}: ${err.message}`, true);
       }
     }
 
     async function loadWasteReports() {
+      if (currentRole !== "ADMIN" && currentRole !== "COORDINADOR") return;
       const listEl = document.getElementById("wasteReportsList");
-      listEl.innerHTML = "";
+      listEl.replaceChildren();
       try {
         const res = await fetch(`${REPORTS_API}/pending`, { headers: getAuthHeaders() });
         if (!res.ok) throw new Error(`Error ${res.status}`);
         const reports = await res.json();
-        document.getElementById("kpiReports").textContent = reports.length;
 
         if (!reports.length) {
           const empty = document.createElement("div");
@@ -482,7 +1046,15 @@
     }
 
     async function refreshAll() {
-      await Promise.all([loadPolicies(), loadStaff(), loadWasteReports()]);
+      const tasks = [loadDashboard()];
+      if (currentRole === "ADMIN") {
+        tasks.push(loadMonitoring(), loadPolicies(), loadContainersCalibration(), loadStaff(), loadWasteReports());
+      } else if (currentRole === "COORDINADOR") {
+        tasks.push(loadContainersCalibration(), loadWasteReports());
+      } else if (currentRole === "SUPERVISOR") {
+        tasks.push(loadMonitoring());
+      }
+      await Promise.all(tasks);
     }
 
     document.getElementById("saveThreshBtn").addEventListener("click", updateThreshold);
@@ -490,7 +1062,7 @@
     document.getElementById("refreshReportsBtn").addEventListener("click", loadWasteReports);
     document.getElementById("refreshAllBtn").addEventListener("click", refreshAll);
 
-    renderAdminSession();
+    applyRoleLayout();
     refreshAll();
   </script>
   <script src="assets/eco-shell.js"></script>
