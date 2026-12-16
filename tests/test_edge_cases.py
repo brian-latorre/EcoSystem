@@ -353,7 +353,7 @@ def test_edge_cases_across_containers_routing_drop_and_go_plant_and_governance()
         )
         assert bad_role.status_code == 422
 
-        # 7. Public Ola 1 portals and shell assets serve 200 without internal jargon or dashed borders
+        # 7. Public access portals and shell assets serve 200 without internal jargon or dashed borders
         for asset in (
             "/app/index.html",
             "/app/acceso-personal.html",
