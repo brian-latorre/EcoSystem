@@ -20,7 +20,7 @@ from app.modules.feedback.service import (
 
 router = APIRouter(
     prefix="/feedback",
-    tags=["Pruebas de Usuario UAT e Incidencias"],
+    tags=["Feedback e Incidencias de Usuario"],
 )
 
 ADMIN_ROLES = (UserRole.ADMIN, UserRole.COORDINADOR, UserRole.SUPERVISOR)

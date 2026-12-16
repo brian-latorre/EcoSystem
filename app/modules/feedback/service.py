@@ -34,9 +34,9 @@ class FeedbackService:
     def resolve_feedback(self, feedback_id: int) -> UserFeedbackReport:
         report = self._repo.get_by_id(feedback_id)
         if report is None:
-            raise FeedbackNotFoundError(f"Reporte UAT #{feedback_id} no encontrado")
+            raise FeedbackNotFoundError(f"Reporte #{feedback_id} no encontrado")
         if report.status == "RESUELTA":
             raise FeedbackAlreadyResolvedError(
-                f"El reporte UAT #{feedback_id} ya fue marcado como resuelto"
+                f"El reporte #{feedback_id} ya fue marcado como resuelto"
             )
         return self._repo.mark_resolved(report)
