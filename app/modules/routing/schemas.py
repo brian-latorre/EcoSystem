@@ -40,3 +40,20 @@ class RoutePlanResponse(BaseModel):
     savings_vs_baseline_km: float = Field(
         default=0.0, ge=0.0, description="Ahorro en km frente a línea base Nearest Neighbor"
     )
+
+
+class RouteMonitoringContainersCount(BaseModel):
+    total: int = 0
+    disponibles: int = 0
+    llenos: int = 0
+    inactivos: int = 0
+
+
+class RouteMonitoringSummaryResponse(BaseModel):
+    ordered_stops: List[RouteStopResponse] = Field(default_factory=list)
+    total_stops: int = 0
+    total_distance_km: float = 0.0
+    estimated_total_minutes: float = 0.0
+    route_geometry: List[List[float]] = Field(default_factory=list)
+    return_geometry: List[List[float]] = Field(default_factory=list)
+    containers_status: RouteMonitoringContainersCount

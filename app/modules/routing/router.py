@@ -5,7 +5,11 @@ from app.core.database import get_db
 from app.modules.auth.dependencies import require_roles
 from app.modules.auth.models import UserRole
 from app.modules.routing.repository import RoutingContainerRepository
-from app.modules.routing.schemas import RoutePlanResponse, RoutingModeEnum
+from app.modules.routing.schemas import (
+    RouteMonitoringSummaryResponse,
+    RoutePlanResponse,
+    RoutingModeEnum,
+)
 from app.modules.routing.service import RoutingService
 
 router = APIRouter(
@@ -15,6 +19,12 @@ router = APIRouter(
 
 ROUTING_ROLES = (
     UserRole.CONDUCTOR,
+    UserRole.ADMIN,
+    UserRole.COORDINADOR,
+    UserRole.SUPERVISOR,
+)
+
+MONITORING_ROLES = (
     UserRole.ADMIN,
     UserRole.COORDINADOR,
     UserRole.SUPERVISOR,
@@ -34,3 +44,12 @@ def get_daily_optimal_route(
     _: dict = Depends(require_roles(*ROUTING_ROLES)),
 ):
     return service.compute_daily_route(mode, origin_lat=origin_lat, origin_lon=origin_lon)
+
+
+@router.get("/monitoring/summary", response_model=RouteMonitoringSummaryResponse)
+def get_route_monitoring_summary(
+    mode: RoutingModeEnum = Query(RoutingModeEnum.TWO_OPT),
+    service: RoutingService = Depends(get_routing_service),
+    _: dict = Depends(require_roles(*MONITORING_ROLES)),
+):
+    return service.get_monitoring_summary(mode)

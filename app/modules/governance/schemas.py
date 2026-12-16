@@ -1,3 +1,4 @@
+from typing import Dict
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
@@ -29,3 +30,33 @@ class StaffMemberResponse(BaseModel):
     role: str
     zone_sector: str
     is_active: bool
+
+
+class ContainersSummary(BaseModel):
+    total: int = 0
+    disponibles: int = 0
+    llenos: int = 0
+    inactivos: int = 0
+
+
+class PackagesSummary(BaseModel):
+    registrados: int = 0
+    recolectados: int = 0
+    procesados: int = 0
+    rechazados: int = 0
+
+
+class RewardsSummary(BaseModel):
+    total_redemptions: int = 0
+    total_points_redeemed: int = 0
+    active_rewards_count: int = 0
+
+
+class DashboardSummaryResponse(BaseModel):
+    total_kg_recycled: float = 0.0
+    kg_by_material: Dict[str, float]
+    total_co2_saved_kg: float = 0.0
+    containers_summary: ContainersSummary
+    packages_summary: PackagesSummary
+    rewards_summary: RewardsSummary
+    pending_waste_reports_count: int = 0

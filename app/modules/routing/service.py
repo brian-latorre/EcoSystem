@@ -79,3 +79,18 @@ class RoutingService:
         return RoutePlannerContext(strategy).compute_optimal_circuit(
             start_node, stops, return_depot=depot
         )
+
+    def get_monitoring_summary(
+        self, mode: RoutingModeEnum = RoutingModeEnum.TWO_OPT
+    ) -> Dict[str, Any]:
+        route_plan = self.compute_daily_route(mode)
+        containers_status = self._repository.get_container_status_counts()
+        return {
+            "ordered_stops": route_plan.get("ordered_stops", []),
+            "total_stops": route_plan.get("total_stops", 0),
+            "total_distance_km": route_plan.get("total_distance_km", 0.0),
+            "estimated_total_minutes": route_plan.get("estimated_total_minutes", 0.0),
+            "route_geometry": route_plan.get("route_geometry", []),
+            "return_geometry": route_plan.get("return_geometry", []),
+            "containers_status": containers_status,
+        }

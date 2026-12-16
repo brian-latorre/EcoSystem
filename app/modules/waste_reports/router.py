@@ -65,7 +65,7 @@ def get_pending_reports(
 def resolve_report(
     report_id: int,
     service: WasteReportService = Depends(get_waste_report_service),
-    _: dict = Depends(require_roles(UserRole.ADMIN, UserRole.COORDINADOR, UserRole.SUPERVISOR)),
+    _: dict = Depends(require_roles(UserRole.ADMIN, UserRole.COORDINADOR)),
 ):
     try:
         return service.resolve_report(report_id)

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.modules.governance.models import MaterialPointMultiplier, SystemParameterPolicy
 from app.modules.governance.repository import (
     STAFF_ROLES,
+    GovernanceAnalyticsRepository,
     GovernancePolicyRepository,
     GovernanceStaffRepository,
 )
@@ -30,6 +31,19 @@ class GovernanceService:
     def __init__(self, db: Session):
         self._policy_repo = GovernancePolicyRepository(db)
         self._staff_repo = GovernanceStaffRepository(db)
+        self._analytics_repo = GovernanceAnalyticsRepository(db)
+
+    def get_dashboard_summary(self) -> Dict[str, Any]:
+        plant_metrics = self._analytics_repo.get_plant_metrics()
+        return {
+            "total_kg_recycled": plant_metrics["total_kg_recycled"],
+            "kg_by_material": plant_metrics["kg_by_material"],
+            "total_co2_saved_kg": plant_metrics["total_co2_saved_kg"],
+            "containers_summary": self._analytics_repo.get_containers_summary(),
+            "packages_summary": self._analytics_repo.get_packages_summary(),
+            "rewards_summary": self._analytics_repo.get_rewards_summary(),
+            "pending_waste_reports_count": self._analytics_repo.get_pending_waste_reports_count(),
+        }
 
     def list_policies(self) -> Dict[str, Any]:
         return {
