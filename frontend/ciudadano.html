@@ -55,7 +55,7 @@
       </div>
     </section>
 
-    <section class="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3">
+    <section id="mapa" class="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3">
       <div class="flex flex-wrap justify-between items-center gap-2">
         <h2 class="text-base font-bold text-[#0F172A]">Puntos de acopio en el Rímac</h2>
         <div class="flex flex-wrap items-center gap-4 text-xs text-[#475569]">
@@ -146,7 +146,10 @@
           <h2 class="text-lg font-bold text-[#0F172A]">Billetera y Recompensas</h2>
           <p class="text-xs text-[#475569] mt-0.5">Consulta tus puntos acumulados, revisa tus movimientos y canjea beneficios municipales.</p>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <a href="#mapa" class="bg-white hover:bg-[#F8FAFC] text-[#047857] border border-[#A7F3D0] px-3 py-2 rounded-lg text-xs font-semibold transition">
+            ↑ Volver al mapa
+          </a>
           <div class="bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg px-4 py-2 text-right">
             <p class="text-[11px] font-medium text-[#065F46]">Saldo disponible</p>
             <p id="walletBalance" class="text-lg font-bold text-[#047857]">0 puntos</p>
@@ -163,7 +166,7 @@
         <div>
           <p class="text-xs font-semibold text-[#065F46]">Canje realizado con éxito</p>
           <p id="couponRewardName" class="text-sm font-bold text-[#0F172A] mt-0.5"></p>
-          <p class="text-xs text-[#475569] mt-0.5">Presenta este código en el módulo municipal o comercio afiliado.</p>
+          <p class="text-xs text-[#475569] mt-0.5">Presenta este código en ventanilla municipal o comercio aliado.</p>
         </div>
         <div class="bg-white border border-[#A7F3D0] rounded-lg px-4 py-2 text-center shrink-0">
           <p class="text-[11px] text-[#475569]">Código de cupón</p>
@@ -187,7 +190,10 @@
           </div>
         </div>
         <div class="space-y-2.5">
-          <h3 class="text-sm font-bold text-[#0F172A]">Mis cupones emitidos</h3>
+          <div>
+            <h3 class="text-sm font-bold text-[#0F172A]">Mis cupones emitidos</h3>
+            <p class="text-[11px] text-[#475569]">Presenta este código en ventanilla municipal o comercio aliado.</p>
+          </div>
           <div id="walletRedemptionsList" class="space-y-2 max-h-64 overflow-y-auto pr-1 text-xs text-[#475569]">
             Cargando cupones...
           </div>
@@ -610,28 +616,19 @@
 
         items.forEach((item) => {
           const canRedeem = item.stock > 0 && currentWalletBalance >= item.points_cost;
+          const missingPoints = Math.max(0, item.points_cost - currentWalletBalance);
           const card = document.createElement("article");
           card.className = "bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4 flex flex-col justify-between gap-3";
 
           const top = document.createElement("div");
-          top.className = "space-y-1.5";
-          const badges = document.createElement("div");
-          badges.className = "flex items-center justify-between gap-2";
-          const cat = document.createElement("span");
-          cat.className = "text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white border border-[#E2E8F0] text-[#475569]";
-          cat.textContent = CATEGORY_LABELS[item.category] || item.category;
-          const stock = document.createElement("span");
-          stock.className = item.stock > 0 ? "text-[11px] text-[#475569]" : "text-[11px] font-semibold text-rose-600";
-          stock.textContent = item.stock > 0 ? `Stock: ${item.stock}` : "Agotado";
-          badges.append(cat, stock);
-
+          top.className = "space-y-1";
           const title = document.createElement("h4");
           title.className = "text-sm font-bold text-[#0F172A]";
           title.textContent = item.name;
           const desc = document.createElement("p");
-          desc.className = "text-xs text-[#475569] leading-relaxed";
+          desc.className = "text-xs text-[#475569] truncate";
           desc.textContent = item.description || "Beneficio municipal por reciclaje verificado.";
-          top.append(badges, title, desc);
+          top.append(title, desc);
 
           const footer = document.createElement("div");
           footer.className = "flex items-center justify-between gap-2 pt-2 border-t border-[#E2E8F0]";
@@ -645,7 +642,11 @@
           btn.className = canRedeem
             ? "bg-[#047857] hover:bg-[#065F46] text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition"
             : "bg-slate-200 text-slate-500 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-not-allowed";
-          btn.textContent = item.stock <= 0 ? "Agotado" : canRedeem ? "Canjear" : "Puntos insuficientes";
+          btn.textContent = item.stock <= 0
+            ? "Agotado"
+            : canRedeem
+              ? "Canjear"
+              : `Te faltan ${missingPoints} pts`;
           btn.addEventListener("click", () => redeemReward(item));
           footer.append(cost, btn);
 

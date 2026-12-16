@@ -6,27 +6,11 @@ from app.modules.rewards.models import RewardCategory, RewardItem
 INITIAL_REWARDS = [
     {
         "code": "REW-ARB-10",
-        "name": "Descuento en Arbitrios 10%",
+        "name": "Descuento en Arbitrios Municipales (10%)",
         "description": "Cupón municipal de 10% de descuento en arbitrios del distrito del Rímac.",
         "category": RewardCategory.ARBITRIOS.value,
         "points_cost": 200,
         "stock": 50,
-    },
-    {
-        "code": "REW-ECO-BAG",
-        "name": "Bolsa Ecológica Reutilizable",
-        "description": "Bolsa de tela reutilizable oficial EcoSystem Rímac para compras sostenibles.",
-        "category": RewardCategory.ECOLOGICO.value,
-        "points_cost": 40,
-        "stock": 150,
-    },
-    {
-        "code": "REW-CMP-KIT",
-        "name": "Kit de Compostaje Urbano",
-        "description": "Kit básico domiciliario para compostaje de residuos orgánicos.",
-        "category": RewardCategory.COMPOST.value,
-        "points_cost": 120,
-        "stock": 30,
     },
     {
         "code": "REW-ECO-PLT",
@@ -37,12 +21,36 @@ INITIAL_REWARDS = [
         "stock": 80,
     },
     {
+        "code": "REW-CMP-KIT",
+        "name": "Kit de Compostaje Urbano",
+        "description": "Kit básico domiciliario para compostaje de residuos orgánicos.",
+        "category": RewardCategory.COMPOST.value,
+        "points_cost": 120,
+        "stock": 30,
+    },
+    {
+        "code": "REW-ECO-BAG",
+        "name": "Bolsa Ecológica Reutilizable",
+        "description": "Bolsa de tela reutilizable oficial EcoSystem Rímac para compras sostenibles.",
+        "category": RewardCategory.ECOLOGICO.value,
+        "points_cost": 40,
+        "stock": 150,
+    },
+    {
         "code": "REW-TRN-VAL",
         "name": "Vale de Transporte Sostenible",
         "description": "Vale municipal para uso en rutas de transporte público y ciclovías aliadas.",
         "category": RewardCategory.TRANSPORTE.value,
         "points_cost": 90,
         "stock": 100,
+    },
+    {
+        "code": "REW-CUL-TAL",
+        "name": "Descuento Estudiantil en Talleres y Cultura Municipal",
+        "description": "Acceso preferencial a talleres artísticos y actividades culturales del Rímac.",
+        "category": RewardCategory.ECOLOGICO.value,
+        "points_cost": 75,
+        "stock": 60,
     },
 ]
 
