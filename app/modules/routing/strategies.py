@@ -67,7 +67,9 @@ class RoutePlan:
 
 class IRoutingStrategy(ABC):
     @abstractmethod
-    def calculate_route(self, depot: GeoNode, stops: List[GeoNode]) -> RoutePlan:
+    def calculate_route(
+        self, depot: GeoNode, stops: List[GeoNode], return_depot: Optional[GeoNode] = None
+    ) -> RoutePlan:
         pass
 
 
@@ -94,6 +96,7 @@ def _build_route_plan(
     algorithm: str,
     speed: float,
     savings_vs_baseline_km: float = 0.0,
+    return_depot: Optional[GeoNode] = None,
 ) -> RoutePlan:
     if not ordered_nodes:
         return RoutePlan(
@@ -131,9 +134,10 @@ def _build_route_plan(
         )
         current = node
 
+    end_depot = return_depot or depot
     return_geometry = [
         [ordered_nodes[-1].latitude, ordered_nodes[-1].longitude],
-        [depot.latitude, depot.longitude],
+        [end_depot.latitude, end_depot.longitude],
     ]
 
     return RoutePlan(
@@ -158,6 +162,7 @@ def _build_road_route_plan(
     algorithm: str,
     active_blockages_count: int = 0,
     savings_vs_baseline_km: float = 0.0,
+    return_depot: Optional[GeoNode] = None,
 ) -> RoutePlan:
     if not ordered_nodes:
         return RoutePlan(
@@ -208,14 +213,15 @@ def _build_road_route_plan(
         )
         current = node
 
-    return_leg = leg_lookup(ordered_nodes[-1], depot)
+    end_depot = return_depot or depot
+    return_leg = leg_lookup(ordered_nodes[-1], end_depot)
     sources.append(str(return_leg.get("source", "fallback_estimated")))
     for label in return_leg.get("avoided_blockages", []):
         if label not in avoided:
             avoided.append(label)
     return_geometry = return_leg.get("geometry") or [
         [ordered_nodes[-1].latitude, ordered_nodes[-1].longitude],
-        [depot.latitude, depot.longitude],
+        [end_depot.latitude, end_depot.longitude],
     ]
 
     return RoutePlan(
@@ -257,9 +263,12 @@ def _solve_circuit(
     distance_metric: Callable[[GeoNode, GeoNode], float],
     algorithm: str,
     speed: float,
+    return_depot: Optional[GeoNode] = None,
 ) -> RoutePlan:
     ordered_nodes = _nearest_neighbor_order(depot, stops, distance_metric)
-    return _build_route_plan(depot, ordered_nodes, distance_metric, algorithm, speed)
+    return _build_route_plan(
+        depot, ordered_nodes, distance_metric, algorithm, speed, return_depot=return_depot
+    )
 
 
 class NearestNeighborTSPStrategy(IRoutingStrategy):
@@ -277,9 +286,16 @@ class NearestNeighborTSPStrategy(IRoutingStrategy):
         )
         return round(2 * 6371.0 * math.asin(math.sqrt(a)), 3)
 
-    def calculate_route(self, depot: GeoNode, stops: List[GeoNode]) -> RoutePlan:
+    def calculate_route(
+        self, depot: GeoNode, stops: List[GeoNode], return_depot: Optional[GeoNode] = None
+    ) -> RoutePlan:
         return _solve_circuit(
-            depot, stops, self._distance, "NearestNeighborTSPStrategy", self.speed_kmh
+            depot,
+            stops,
+            self._distance,
+            "NearestNeighborTSPStrategy",
+            self.speed_kmh,
+            return_depot=return_depot,
         )
 
 
@@ -301,7 +317,9 @@ class RoadNetworkAdapterTSPStrategy(IRoutingStrategy):
             avoid_zones=self._avoid_zones or None,
         )
 
-    def calculate_route(self, depot: GeoNode, stops: List[GeoNode]) -> RoutePlan:
+    def calculate_route(
+        self, depot: GeoNode, stops: List[GeoNode], return_depot: Optional[GeoNode] = None
+    ) -> RoutePlan:
         if not stops:
             return _build_road_route_plan(
                 depot,
@@ -309,6 +327,7 @@ class RoadNetworkAdapterTSPStrategy(IRoutingStrategy):
                 self._get_leg,
                 "RoadNetworkAdapterTSPStrategy",
                 active_blockages_count=len(self._avoid_zones),
+                return_depot=return_depot,
             )
 
         leg_cache: Dict[Tuple[int, int], Dict[str, Any]] = {}
@@ -329,6 +348,7 @@ class RoadNetworkAdapterTSPStrategy(IRoutingStrategy):
             cached_leg,
             "RoadNetworkAdapterTSPStrategy",
             active_blockages_count=len(self._avoid_zones),
+            return_depot=return_depot,
         )
 
 
@@ -384,7 +404,9 @@ class TwoOptTSPStrategy(IRoutingStrategy):
         savings = max(0.0, baseline_dist - best_dist)
         return best, savings
 
-    def calculate_route(self, depot: GeoNode, stops: List[GeoNode]) -> RoutePlan:
+    def calculate_route(
+        self, depot: GeoNode, stops: List[GeoNode], return_depot: Optional[GeoNode] = None
+    ) -> RoutePlan:
         if self._adapter is None:
             metric = NearestNeighborTSPStrategy._distance
             best, savings = self._optimize_order(depot, stops, metric)
@@ -395,6 +417,7 @@ class TwoOptTSPStrategy(IRoutingStrategy):
                 "TwoOptTSPStrategy",
                 self.speed_kmh,
                 savings_vs_baseline_km=savings,
+                return_depot=return_depot,
             )
 
         if not stops:
@@ -408,6 +431,7 @@ class TwoOptTSPStrategy(IRoutingStrategy):
                 ),
                 "TwoOptTSPStrategy",
                 active_blockages_count=len(self._avoid_zones),
+                return_depot=return_depot,
             )
 
         leg_cache: Dict[Tuple[int, int], Dict[str, Any]] = {}
@@ -433,6 +457,7 @@ class TwoOptTSPStrategy(IRoutingStrategy):
             "TwoOptTSPStrategy",
             active_blockages_count=len(self._avoid_zones),
             savings_vs_baseline_km=savings,
+            return_depot=return_depot,
         )
 
 
@@ -444,6 +469,11 @@ class RoutePlannerContext:
         self._strategy = strategy
 
     def compute_optimal_circuit(
-        self, depot: GeoNode, containers: List[GeoNode]
+        self,
+        depot: GeoNode,
+        containers: List[GeoNode],
+        return_depot: Optional[GeoNode] = None,
     ) -> Dict[str, Any]:
-        return self._strategy.calculate_route(depot, containers).to_dict()
+        return self._strategy.calculate_route(
+            depot, containers, return_depot=return_depot
+        ).to_dict()

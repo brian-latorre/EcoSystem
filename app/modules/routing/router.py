@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
@@ -32,11 +32,13 @@ def get_routing_service(db: Session = Depends(get_db)) -> RoutingService:
 
 @router.get("/optimal-daily", response_model=RoutePlanResponse)
 def get_daily_optimal_route(
-    mode: RoutingModeEnum = Query(RoutingModeEnum.HAVERSINE),
+    mode: RoutingModeEnum = Query(RoutingModeEnum.TWO_OPT),
+    origin_lat: Optional[float] = Query(default=None, ge=-90.0, le=90.0),
+    origin_lon: Optional[float] = Query(default=None, ge=-180.0, le=180.0),
     service: RoutingService = Depends(get_routing_service),
     _: dict = Depends(require_roles(*ROUTING_ROLES)),
 ):
-    return service.compute_daily_route(mode)
+    return service.compute_daily_route(mode, origin_lat=origin_lat, origin_lon=origin_lon)
 
 
 @router.get("/blockages", response_model=List[RoadBlockageResponse])

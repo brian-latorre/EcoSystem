@@ -3,6 +3,7 @@ from collections import OrderedDict
 import hashlib
 import json
 import math
+import time
 from typing import Any, Dict, List, Optional, Tuple
 import httpx
 
@@ -102,10 +103,11 @@ def _compute_detour_waypoints(
     origin: Tuple[float, float],
     destination: Tuple[float, float],
     blockage: Dict[str, Any],
+    multiplier: float = 1.8,
 ) -> List[Tuple[float, float]]:
     b_lat = float(blockage["latitude"])
     b_lon = float(blockage["longitude"])
-    offset_m = float(blockage.get("radius_m", 80.0)) * 1.8
+    offset_m = float(blockage.get("radius_m", 80.0)) * multiplier
 
     ox, oy = _to_local_xy_m(origin[0], origin[1], b_lat, b_lon)
     dx, dy = _to_local_xy_m(destination[0], destination[1], b_lat, b_lon)
@@ -294,6 +296,8 @@ class OpenRouteServiceAdapter(IExternalDistancePort):
         timeout_seconds: float = 6.0,
         osrm_client: Optional[OSRMRoadRoutingClient] = None,
         max_cache_size: int = 512,
+        cache_ttl_seconds: float = 300.0,
+        cache_store: Optional["OrderedDict[Tuple[Any, ...], Tuple[float, Dict[str, Any]]]"] = None,
     ):
         self.api_key = api_key
         self._has_custom_client = client is not None
@@ -304,13 +308,19 @@ class OpenRouteServiceAdapter(IExternalDistancePort):
             base_url=osrm_base_url, timeout_seconds=timeout_seconds
         )
         self._max_cache_size = max_cache_size
-        self._cache: "OrderedDict[Tuple[Any, ...], Dict[str, Any]]" = OrderedDict()
+        self._cache_ttl_seconds = cache_ttl_seconds
+        self._cache: "OrderedDict[Tuple[Any, ...], Tuple[float, Dict[str, Any]]]" = (
+            cache_store if cache_store is not None else OrderedDict()
+        )
 
     def _cache_get(self, key: Tuple[Any, ...]) -> Optional[Dict[str, Any]]:
         if key not in self._cache:
             return None
+        expires_at, cached = self._cache[key]
+        if time.monotonic() > expires_at:
+            self._cache.pop(key, None)
+            return None
         self._cache.move_to_end(key)
-        cached = self._cache[key]
         return {
             "distance_km": cached["distance_km"],
             "duration_min": cached["duration_min"],
@@ -321,7 +331,9 @@ class OpenRouteServiceAdapter(IExternalDistancePort):
         }
 
     def _cache_put(self, key: Tuple[Any, ...], value: Dict[str, Any]) -> None:
-        self._cache[key] = {
+        if value.get("source") == "fallback_estimated":
+            return
+        stored = {
             "distance_km": value["distance_km"],
             "duration_min": value["duration_min"],
             "geometry": [list(pt) for pt in value["geometry"]],
@@ -329,19 +341,49 @@ class OpenRouteServiceAdapter(IExternalDistancePort):
             "detour_applied": value["detour_applied"],
             "avoided_blockages": list(value.get("avoided_blockages", [])),
         }
+        self._cache[key] = (time.monotonic() + self._cache_ttl_seconds, stored)
         self._cache.move_to_end(key)
         while len(self._cache) > self._max_cache_size:
             self._cache.popitem(last=False)
 
     def _fallback_leg(
-        self, origin: Tuple[float, float], destination: Tuple[float, float]
+        self,
+        origin: Tuple[float, float],
+        destination: Tuple[float, float],
+        avoid_zones: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
+        direct_geometry = [[origin[0], origin[1]], [destination[0], destination[1]]]
+        hits = _intersected_blockages(direct_geometry, avoid_zones)
+        if hits:
+            detour_options: List[Tuple[int, float, List[List[float]]]] = []
+            for mult in (1.8, 2.6):
+                for wp in _compute_detour_waypoints(origin, destination, hits[0], multiplier=mult):
+                    geom = [[origin[0], origin[1]], [wp[0], wp[1]], [destination[0], destination[1]]]
+                    rem_hits = len(_intersected_blockages(geom, avoid_zones))
+                    d_km = (
+                        _haversine_km(origin[0], origin[1], wp[0], wp[1])
+                        + _haversine_km(wp[0], wp[1], destination[0], destination[1])
+                    ) * 1.28
+                    detour_options.append((rem_hits, d_km, geom))
+            if detour_options:
+                _, best_km, best_geom = min(detour_options, key=lambda item: (item[0], item[1]))
+                distance_km = round(best_km, 3)
+                duration_min = round((distance_km / 22.0) * 60.0, 1)
+                return {
+                    "distance_km": distance_km,
+                    "duration_min": duration_min,
+                    "geometry": best_geom,
+                    "source": "fallback_estimated",
+                    "detour_applied": True,
+                    "avoided_blockages": [str(z["label"]) for z in hits],
+                }
+
         distance_km = round(_haversine_km(origin[0], origin[1], destination[0], destination[1]) * 1.28, 3)
         duration_min = round((distance_km / 22.0) * 60.0, 1)
         return {
             "distance_km": distance_km,
             "duration_min": duration_min,
-            "geometry": [[origin[0], origin[1]], [destination[0], destination[1]]],
+            "geometry": direct_geometry,
             "source": "fallback_estimated",
             "detour_applied": False,
             "avoided_blockages": [],
@@ -387,14 +429,17 @@ class OpenRouteServiceAdapter(IExternalDistancePort):
             }
 
         detour_candidates: List[Dict[str, Any]] = []
-        for waypoint in _compute_detour_waypoints(origin, destination, primary_hits[0]):
-            try:
-                detour_routes = self._osrm_client.fetch_routes(
-                    [origin, waypoint, destination], alternatives=False
-                )
-                detour_candidates.extend(detour_routes)
-            except Exception:
-                continue
+        for mult in (1.8, 2.6):
+            for waypoint in _compute_detour_waypoints(origin, destination, primary_hits[0], multiplier=mult):
+                try:
+                    detour_routes = self._osrm_client.fetch_routes(
+                        [origin, waypoint, destination], alternatives=False
+                    )
+                    detour_candidates.extend(detour_routes)
+                except Exception:
+                    continue
+            if any(not _intersected_blockages(cand["geometry"], avoid_zones) for cand in detour_candidates):
+                break
 
         clean_detours = [
             cand for cand in detour_candidates if not _intersected_blockages(cand["geometry"], avoid_zones)
@@ -501,7 +546,7 @@ class OpenRouteServiceAdapter(IExternalDistancePort):
             try:
                 result = self._resolve_osrm_leg(origin, destination, avoid_zones)
             except Exception:
-                result = self._fallback_leg(origin, destination)
+                result = self._fallback_leg(origin, destination, avoid_zones)
 
         self._cache_put(cache_key, result)
         return result

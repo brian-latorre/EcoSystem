@@ -1,4 +1,5 @@
-from typing import Any, Dict, List, Optional
+from collections import OrderedDict
+from typing import Any, Dict, List, Optional, Tuple
 from app.core.config import get_settings
 from app.modules.routing.adapters import OpenRouteServiceAdapter
 from app.modules.routing.models import RoadBlockage
@@ -22,16 +23,25 @@ FALLBACK_RIMAC_NODES: List[GeoNode] = [
 ]
 
 
+_SHARED_ROAD_CACHE: "OrderedDict[Tuple[Any, ...], Tuple[float, Dict[str, Any]]]" = OrderedDict()
+
+
 class RoutingService:
     def __init__(self, repository: RoutingContainerRepository):
         self._repository = repository
         self._settings = get_settings()
+
+    @classmethod
+    def clear_road_cache(cls) -> None:
+        _SHARED_ROAD_CACHE.clear()
 
     def _build_road_adapter(self) -> OpenRouteServiceAdapter:
         return OpenRouteServiceAdapter(
             api_key=self._settings.OPENROUTESERVICE_API_KEY,
             osrm_base_url=self._settings.OSRM_BASE_URL,
             timeout_seconds=self._settings.ROUTING_HTTP_TIMEOUT_SECONDS,
+            cache_ttl_seconds=300.0,
+            cache_store=_SHARED_ROAD_CACHE,
         )
 
     def _load_avoid_zones(self) -> List[Dict[str, Any]]:
@@ -63,7 +73,12 @@ class RoutingService:
             )
         return NearestNeighborTSPStrategy()
 
-    def compute_daily_route(self, mode: RoutingModeEnum) -> Dict[str, Any]:
+    def compute_daily_route(
+        self,
+        mode: RoutingModeEnum,
+        origin_lat: Optional[float] = None,
+        origin_lon: Optional[float] = None,
+    ) -> Dict[str, Any]:
         depot = GeoNode(
             0,
             "DEPOT-RIMAC",
@@ -71,10 +86,23 @@ class RoutingService:
             self._settings.MUNICIPAL_DEPOT_LON,
             "Cochera Municipal del Rímac",
         )
+        start_node = (
+            GeoNode(
+                -1,
+                "TRUCK-CURRENT",
+                origin_lat,
+                origin_lon,
+                "Ubicación actual del camión",
+            )
+            if origin_lat is not None and origin_lon is not None
+            else depot
+        )
         stops = self._repository.get_full_stops_or_fallback(FALLBACK_RIMAC_NODES)
         avoid_zones = self._load_avoid_zones()
         strategy = self._resolve_strategy(mode, avoid_zones=avoid_zones)
-        plan = RoutePlannerContext(strategy).compute_optimal_circuit(depot, stops)
+        plan = RoutePlannerContext(strategy).compute_optimal_circuit(
+            start_node, stops, return_depot=depot
+        )
         plan["active_blockages_count"] = len(avoid_zones)
         return plan
 
