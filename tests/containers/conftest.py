@@ -5,25 +5,18 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 from app.core.config import get_settings
 from app.core.database import Base, get_db
 from app.modules.auth.security import create_access_token
 from app.modules.containers.models import (Container, ContainerCitizenReport, ContainerFullEvent, DistrictBoundary)
 from app.modules.containers.router import router
+from tests.db_test_utils import ensure_test_database, get_test_database_url
 
 # Base de Datos de Pruebas
 settings = get_settings()
 
-test_url = make_url(settings.DATABASE_URL).set(
-    database="ecosystem_test_db"
-)
-
-if test_url.database != "ecosystem_test_db":
-    raise RuntimeError(
-        "Las pruebas deben utilizar ecosystem_test_db"
-    )
+test_url = get_test_database_url(settings.DATABASE_URL)
 
 test_engine = create_engine(
     test_url,
@@ -65,6 +58,7 @@ test_app.dependency_overrides[get_db] = override_get_db
 # Preparar la base de datos de pruebas antes de ejecutar los tests
 @pytest.fixture(scope="session", autouse=True)
 def prepare_test_database():
+    ensure_test_database(test_url)
 
     # Crear solamente las tablas de containers
     with test_engine.begin() as conn:

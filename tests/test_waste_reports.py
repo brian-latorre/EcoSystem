@@ -8,7 +8,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 from app.core.config import get_settings
 from app.core.database import Base, get_db
@@ -19,16 +18,12 @@ from app.modules.waste_reports.models import (
     WasteReportImage
 )
 from app.modules.waste_reports.router import router as waste_router
+from tests.db_test_utils import ensure_test_database, get_test_database_url
 
 # Configurar la base de datos aislada
 settings = get_settings()
 
-test_url = make_url(settings.DATABASE_URL).set(
-    database="ecosystem_test_db"
-)
-
-if test_url.database != "ecosystem_test_db":
-    raise RuntimeError("Base de datos de pruebas incorrecta")
+test_url = get_test_database_url(settings.DATABASE_URL)
 
 test_engine = create_engine(
     test_url,
@@ -60,6 +55,7 @@ api_app.dependency_overrides[get_db] = override_get_db
 # Preparar PostGIS y el distrito del Rímac
 @pytest.fixture(scope="module", autouse=True)
 def prepare_database():
+    ensure_test_database(test_url)
     with test_engine.begin() as conn:
         conn.execute(
             text("CREATE EXTENSION IF NOT EXISTS postgis")
