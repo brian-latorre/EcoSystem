@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
@@ -170,3 +171,73 @@ def test_patch_threshold_rbac_validation_and_auto_full_transition():
         assert reset_null.json()["report_threshold"] is None
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def calibration():
+    try:
+        yield _setup_sqlite_threshold_env()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def _headers(role):
+    token = create_access_token(7, role, "test@example.org")
+    return {"Authorization": f"Bearer {token}"}
+
+
+PATCH_URL = "/api/v1/containers/1/threshold"
+POLICY_URL = "/api/v1/governance/policies/parameters/DEFAULT_CONTAINER_REPORT_THRESHOLD"
+
+
+@pytest.mark.parametrize("value", [51, 1.5, True, "2"])
+def test_invalid_threshold_preserves_override(calibration, value):
+    client, sessions = calibration
+    for body in ({}, {"report_threshold": value}):
+        assert client.patch(PATCH_URL, headers=_headers("ADMIN"), json=body).status_code == 422
+    with sessions() as db:
+        assert db.get(Container, 1).report_threshold == 2
+
+
+@pytest.mark.parametrize("role", ["SUPERVISOR", "CONDUCTOR", "OPERARIO"])
+def test_non_calibrating_roles_cannot_reset(calibration, role):
+    client, _ = calibration
+    response = client.patch(PATCH_URL, headers=_headers(role), json={"report_threshold": None})
+    assert response.status_code == 403
+
+
+def test_coordinator_limits_and_global_precedence(calibration):
+    client, sessions = calibration
+    headers = _headers("COORDINADOR")
+    policy = {"param_value": 1, "description": "Prueba"}
+    assert client.put(POLICY_URL, headers=headers, json=policy).status_code == 403
+    assert client.put(POLICY_URL, headers=_headers("ADMIN"), json=policy).status_code == 200
+    assert client.patch(PATCH_URL, headers=headers, json={"report_threshold": 50}).status_code == 200
+    with sessions() as db:
+        vote = ContainerThresholdService(db).report_container_full(1, 101)
+        assert vote["threshold_required"] == 50
+        assert vote["current_status"] == "DISPONIBLE"
+    for value in (None, 1, 50):
+        result = client.patch(PATCH_URL, headers=headers, json={"report_threshold": value})
+        assert result.status_code == 200
+        assert result.json()["status"] == "LLENO"
+        assert result.json()["report_threshold"] == value
+    with sessions() as db:
+        assert db.query(ContainerFullEvent).count() == 1
+
+
+def test_missing_or_inactive_container(calibration):
+    client, sessions = calibration
+    with sessions.begin() as db:
+        db.get(Container, 1).status = "INACTIVO"
+    for url in (PATCH_URL, "/api/v1/containers/999/threshold"):
+        result = client.patch(url, headers=_headers("ADMIN"), json={"report_threshold": 1})
+        assert result.status_code == 404
+
+
+@pytest.mark.parametrize("value", [0.5, 2.5, 51])
+def test_global_threshold_range(calibration, value):
+    client, _ = calibration
+    result = client.put(POLICY_URL, headers=_headers("ADMIN"),
+                        json={"param_value": value, "description": "Prueba"})
+    assert result.status_code == 422

@@ -217,7 +217,7 @@
               <div class="flex flex-wrap items-end gap-3 pt-1">
                 <div>
                   <label for="threshVal" class="block text-xs font-medium text-[#475569] mb-1">Reportes requeridos</label>
-                  <input id="threshVal" type="number" min="1" max="50" step="1" value="3" class="w-32 bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-sm font-semibold text-[#0F172A]">
+                  <input id="threshVal" required type="number" min="1" max="50" step="1" value="3" class="w-32 bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-sm font-semibold text-[#0F172A]">
                 </div>
                 <button id="saveThreshBtn" type="button" class="bg-[#047857] hover:bg-[#065F46] text-white px-4 py-2 rounded-lg text-xs font-semibold transition">
                   Guardar umbral
@@ -265,6 +265,13 @@
           <div>
             <h2 class="text-sm font-bold text-[#0F172A]">Calibración individual de contenedores</h2>
             <p class="text-xs text-[#475569] mt-0.5">Ajusta cuántos reportes necesita cada contenedor para pasar a estado lleno, o déjalo vacío para usar el umbral global.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <label for="containerSearch" class="text-xs font-semibold">Buscar contenedor</label>
+            <input id="containerSearch" type="search" placeholder="Código, nombre o dirección"
+              class="w-full sm:w-72 border border-slate-300 rounded-lg px-3 py-2 text-sm"
+              aria-controls="containersTableBody">
+            <span id="containerCount" role="status" class="text-xs text-slate-600"></span>
           </div>
           <div class="overflow-x-auto border border-[#E2E8F0] rounded-xl bg-white">
             <table class="w-full text-left text-xs">
@@ -717,10 +724,32 @@
       }
     }
 
+    const containerSearch = document.getElementById("containerSearch");
+    const containerCount = document.getElementById("containerCount");
+
+    function searchKey(text) {
+      return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    }
+
+    function filterContainers() {
+      const query = searchKey(containerSearch.value);
+      const rows = document.querySelectorAll("#containersTableBody tr[data-search]");
+      let visible = 0;
+      for (const row of rows) {
+        row.hidden = !row.dataset.search.includes(query);
+        if (!row.hidden) visible++;
+      }
+      containerCount.textContent = visible ? visible + " de " + rows.length + " contenedores"
+        : rows.length ? "Sin coincidencias" : "";
+    }
+
+    containerSearch.addEventListener("input", filterContainers);
+
     async function loadContainersCalibration() {
       if (currentRole !== "ADMIN" && currentRole !== "COORDINADOR") return;
       const tbody = document.getElementById("containersTableBody");
       tbody.replaceChildren();
+      containerCount.textContent = "";
       try {
         const res = await fetch(`${CONTAINERS_API}/`, { headers: getAuthHeaders() });
         if (!res.ok) throw new Error(`Error ${res.status}`);
@@ -740,6 +769,7 @@
         containers.forEach((c) => {
           const tr = document.createElement("tr");
 
+          tr.dataset.search = searchKey([c.code, c.name, c.address].join(" "));
           const tdInfo = document.createElement("td");
           tdInfo.className = "px-3.5 py-2.5";
           const codeEl = document.createElement("p");
@@ -770,6 +800,8 @@
           input.min = "1";
           input.max = "50";
           input.placeholder = "Global";
+          input.setAttribute("aria-label", "Umbral de " + c.code);
+          input.disabled = c.status === "INACTIVO";
           input.value = c.report_threshold !== null && c.report_threshold !== undefined ? c.report_threshold : "";
           input.className = "w-24 bg-white border border-[#CBD5E1] rounded-md px-2.5 py-1 text-xs text-[#0F172A]";
           tdInput.appendChild(input);
@@ -782,7 +814,8 @@
           saveBtn.className = "bg-[#047857] hover:bg-[#065F46] text-white px-2.5 py-1 rounded-md text-[11px] font-semibold transition";
           saveBtn.addEventListener("click", () => {
             const rawVal = input.value.trim();
-            const parsed = rawVal === "" ? null : parseInt(rawVal, 10);
+            if (!input.reportValidity()) return;
+            const parsed = rawVal === "" ? null : input.valueAsNumber;
             saveContainerThreshold(c.id, c.code, parsed);
           });
 
@@ -791,14 +824,15 @@
           resetBtn.textContent = "Usar global";
           resetBtn.className = "bg-white hover:bg-[#F8FAFC] text-[#475569] border border-[#CBD5E1] px-2.5 py-1 rounded-md text-[11px] font-medium transition";
           resetBtn.addEventListener("click", () => {
-            input.value = "";
             saveContainerThreshold(c.id, c.code, null);
           });
 
+          saveBtn.disabled = resetBtn.disabled = input.disabled;
           tdActions.append(saveBtn, resetBtn);
           tr.append(tdInfo, tdStatus, tdReports, tdInput, tdActions);
           tbody.appendChild(tr);
         });
+        filterContainers();
       } catch (err) {
         showToast(`No se pudieron cargar los contenedores: ${err.message}`, true);
       }
@@ -825,7 +859,9 @@
     }
 
     async function updateThreshold() {
-      const val = parseInt(document.getElementById("threshVal").value || "3", 10);
+      const field = document.getElementById("threshVal");
+      if (!field.reportValidity()) return;
+      const val = field.valueAsNumber;
       try {
         const res = await fetch(`${GOV_API}/policies/parameters/DEFAULT_CONTAINER_REPORT_THRESHOLD`, {
           method: "PUT",
