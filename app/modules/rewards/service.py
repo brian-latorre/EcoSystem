@@ -102,57 +102,59 @@ class RewardService:
         )
 
     def redeem_reward(self, user_id: int, reward_id: int) -> RedeemResponse:
-        user = self._repository.get_user(user_id)
-        if not user:
-            raise WalletUserNotFoundError(f"Usuario {user_id} no encontrado")
+        with self._repository.transaction():
+            user = self._repository.lock_user(user_id)
+            if not user:
+                raise WalletUserNotFoundError(f"Usuario {user_id} no encontrado")
 
-        reward = self._repository.get_reward_by_id(reward_id)
-        if not reward or not reward.is_active:
-            raise RewardNotFoundError(f"Recompensa {reward_id} no encontrada o inactiva")
+            reward = self._repository.lock_reward(reward_id)
+            if not reward or not reward.is_active:
+                raise RewardNotFoundError(f"Recompensa {reward_id} no encontrada o inactiva")
 
-        if reward.stock <= 0:
-            raise OutOfStockError(f"La recompensa {reward.code} no tiene stock disponible")
+            if reward.stock <= 0:
+                raise OutOfStockError(f"La recompensa {reward.code} no tiene stock disponible")
 
-        if user.eco_points_balance < reward.points_cost:
-            raise InsufficientPointsError(
-                f"Saldo insuficiente: tienes {user.eco_points_balance} pts y necesitas {reward.points_cost} pts"
+            if user.eco_points_balance < reward.points_cost:
+                raise InsufficientPointsError(
+                    f"Saldo insuficiente: tienes {user.eco_points_balance} pts y necesitas {reward.points_cost} pts"
+                )
+
+            coupon_code = f"ECO-CANJE-{uuid.uuid4().hex[:16].upper()}"
+            redemption, updated_reward, remaining_balance = self._repository.execute_atomic_redemption(
+                user=user,
+                reward=reward,
+                coupon_code=coupon_code,
+            )
+            return RedeemResponse(
+                coupon_code=redemption.coupon_code,
+                reward_id=updated_reward.id,
+                reward_code=updated_reward.code,
+                reward_name=updated_reward.name,
+                points_spent=redemption.points_spent,
+                remaining_balance=remaining_balance,
+                status=redemption.status,
+                created_at=redemption.created_at,
             )
 
-        coupon_code = f"ECO-CANJE-{uuid.uuid4().hex[:6].upper()}"
-        redemption, updated_reward, remaining_balance = self._repository.execute_atomic_redemption(
-            user=user,
-            reward=reward,
-            coupon_code=coupon_code,
-        )
-        return RedeemResponse(
-            coupon_code=redemption.coupon_code,
-            reward_id=updated_reward.id,
-            reward_code=updated_reward.code,
-            reward_name=updated_reward.name,
-            points_spent=redemption.points_spent,
-            remaining_balance=remaining_balance,
-            status=redemption.status,
-            created_at=redemption.created_at,
-        )
-
     def validate_redemption_coupon(self, coupon_code: str) -> CouponValidationResponse:
-        redemption = self._repository.get_redemption_by_coupon(coupon_code)
-        if not redemption:
-            raise RedemptionNotFoundError(f"Cupón {coupon_code} no encontrado")
-        if redemption.status in (
-            RedemptionStatus.ENTREGADO.value,
-            RedemptionStatus.ANULADO.value,
-        ) or redemption.status != RedemptionStatus.EMITIDO.value:
-            raise CouponAlreadyUsedError("El cupón ya fue utilizado o anulado")
+        with self._repository.transaction():
+            redemption = self._repository.lock_redemption_by_coupon(coupon_code)
+            if not redemption:
+                raise RedemptionNotFoundError(f"Cupón {coupon_code} no encontrado")
+            if redemption.status in (
+                RedemptionStatus.ENTREGADO.value,
+                RedemptionStatus.ANULADO.value,
+            ) or redemption.status != RedemptionStatus.EMITIDO.value:
+                raise CouponAlreadyUsedError("El cupón ya fue utilizado o anulado")
 
-        updated = self._repository.mark_redemption_delivered(redemption)
-        reward = self._repository.get_reward_by_id(updated.reward_id)
-        reward_name = reward.name if reward else "Beneficio municipal"
-        return CouponValidationResponse(
-            coupon_code=updated.coupon_code,
-            reward_id=updated.reward_id,
-            reward_name=reward_name,
-            points_spent=updated.points_spent,
-            status=updated.status,
-            created_at=updated.created_at,
-        )
+            updated = self._repository.mark_redemption_delivered(redemption)
+            reward = self._repository.get_reward_by_id(updated.reward_id)
+            reward_name = reward.name if reward else "Beneficio municipal"
+            return CouponValidationResponse(
+                coupon_code=updated.coupon_code,
+                reward_id=updated.reward_id,
+                reward_name=reward_name,
+                points_spent=updated.points_spent,
+                status=updated.status,
+                created_at=updated.created_at,
+            )

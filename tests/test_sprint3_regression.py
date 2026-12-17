@@ -1,3 +1,6 @@
+import base64
+from io import BytesIO
+from PIL import Image
 from datetime import datetime
 from types import SimpleNamespace
 import httpx
@@ -22,6 +25,20 @@ from app.modules.waste_reports.service import (
     WasteReportNotFound,
 )
 
+def generate_valid_photo():
+    buffer = BytesIO()
+
+    Image.new(
+        "RGB",
+        (128, 128),
+        "green"
+    ).save(buffer, format="PNG")
+
+    encoded = base64.b64encode(
+        buffer.getvalue()
+    ).decode("ascii")
+
+    return f"data:image/png;base64,{encoded}"
 
 def _auth_header(user_id: int, role: str, email: str) -> dict:
     return {"Authorization": f"Bearer {create_access_token(user_id, role, email)}"}
@@ -221,7 +238,7 @@ def test_rbac_guards_enforce_401_and_403_across_sprint3_modules():
             json={
                 "citizen_id": 999,
                 "description": "Intento suplantación",
-                "photo_evidence_url": "data:image/jpeg;base64,abc",
+                "photo_evidence_url": generate_valid_photo(),
                 "address_reference": "Av. Alcázar",
                 "latitude": -12.0271,
                 "longitude": -77.0315,
@@ -435,7 +452,7 @@ def test_end_to_end_sprint3_integrated_flow(monkeypatch):
             json={
                 "citizen_id": citizen_1["user_id"],
                 "description": "Residuos acumulados en esquina",
-                "photo_evidence_url": "data:image/jpeg;base64,abc123",
+                "photo_evidence_url": generate_valid_photo(),
                 "address_reference": "Av. Alcázar cdra. 3",
                 "latitude": -12.0271,
                 "longitude": -77.0315,

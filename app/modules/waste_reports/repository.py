@@ -9,8 +9,16 @@ class WasteReportRepository:
     def __init__(self, db: Session):
         self.db = db
 
-    def create(self, payload: WasteReportCreate) -> AbandonedWasteReport:
-        wkt_point = WKTElement(f"POINT({payload.longitude} {payload.latitude})", srid=4326)
+    def create(
+        self,
+        payload: WasteReportCreate,
+        commit: bool = True
+    ) -> AbandonedWasteReport:
+
+        wkt_point = WKTElement(
+            f"POINT({payload.longitude} {payload.latitude})",
+            srid=4326
+        )
 
         entity = AbandonedWasteReport(
             citizen_id=payload.citizen_id,
@@ -24,8 +32,13 @@ class WasteReportRepository:
         )
 
         self.db.add(entity)
-        self.db.commit()
-        self.db.refresh(entity)
+
+        if commit:
+            self.db.commit()
+            self.db.refresh(entity)
+        else:
+            self.db.flush()
+
         return entity
 
     def find_all(self, status_filter: Optional[str] = None) -> List[AbandonedWasteReport]:
@@ -40,8 +53,8 @@ class WasteReportRepository:
     def get_pending(self) -> List[AbandonedWasteReport]:
         return self.find_all(status_filter="PENDIENTE")
 
-    def find_by_id(self, report_id: int) -> Optional[AbandonedWasteReport]:
-        return self.db.get(AbandonedWasteReport, report_id)
+    def find_by_id(self, report_id: int, lock: bool = False) -> Optional[AbandonedWasteReport]:
+        return self.db.get(AbandonedWasteReport, report_id, with_for_update=lock, populate_existing=lock)
 
     def update_status(self, report_id: int, status: str) -> Optional[AbandonedWasteReport]:
         entity = self.find_by_id(report_id)

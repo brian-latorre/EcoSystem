@@ -24,7 +24,7 @@ class ContainerCreate(BaseModel):
 
     capacity_kg: float = Field(default=150.0, gt=0)
 
-    report_threshold: int | None = Field(default=None, ge=1, le=50)
+    report_threshold: int | None = Field(default=None, strict=True, ge=1, le=50)
 
 
 class ContainerResponse(BaseModel):
@@ -37,7 +37,7 @@ class ContainerResponse(BaseModel):
     status: str
     current_reports_count: int
     capacity_kg: float
-    report_threshold: int | None = Field(default=None, ge=1, le=50)
+    report_threshold: int | None = Field(default=None, strict=True, ge=1, le=50)
 
     class Config:
         from_attributes = True
@@ -64,9 +64,9 @@ class ContainerUpdate(BaseModel):
         ..., gt=0
     )
 
-    report_threshold: int | None = Field(default=None, ge=1, le=50)
+    report_threshold: int | None = Field(default=None, strict=True, ge=1, le=50)
 
 
 class ContainerThresholdUpdate(BaseModel):
-    report_threshold: int | None = Field(default=None, ge=1, le=50)
+    report_threshold: int | None = Field(strict=True, ge=1, le=50)
 

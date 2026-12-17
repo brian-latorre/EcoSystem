@@ -1,6 +1,5 @@
 
 from abc import ABC, abstractmethod
-import logging
 from typing import List, Dict, Any
 import unicodedata
 
@@ -14,7 +13,8 @@ from app.modules.drop_and_go.notifiers import (
     WebPushBannerDecorator,
 )
 
-logger = logging.getLogger("ecosystem.drop_and_go")
+class ContainerUnavailableError(Exception):
+    pass
 
 
 class ICollectionObserver(ABC):
@@ -28,30 +28,22 @@ class ContainerCounterResetObserver(ICollectionObserver):
         if event.get("event_type") == "CONTAINER_EMPTIED":
             code = event.get("container_code")
 
-            try:
-                with db.begin_nested():
-                    db.execute(
-                        text(
-                            "DELETE FROM container_citizen_reports "
-                            "WHERE container_id IN ("
-                            "SELECT id FROM containers WHERE code = :c"
-                            ")"
-                        ),
-                        {"c": code},
-                    )
-                    db.execute(
-                        text(
-                            "UPDATE containers "
-                            "SET status = 'DISPONIBLE', "
-                            "current_reports_count = 0 "
-                            "WHERE code = :c"
-                        ),
-                        {"c": code},
-                    )
-            except Exception as exc:
-                logger.warning(
-                    "No se pudo reiniciar contador del contenedor %s: %s", code, exc
-                )
+            # Actualizar primero: PostgreSQL bloquea la fila hasta el commit,
+            # serializando el reinicio con los reportes de llenado.
+            container_id = db.execute(
+                text(
+                    "UPDATE containers SET status = 'DISPONIBLE', "
+                    "current_reports_count = 0 "
+                    "WHERE code = :c AND status != 'INACTIVO' RETURNING id"
+                ),
+                {"c": code},
+            ).scalar_one_or_none()
+            if container_id is None:
+                raise ContainerUnavailableError("Contenedor inexistente o inactivo")
+            db.execute(
+                text("DELETE FROM container_citizen_reports WHERE container_id = :id"),
+                {"id": container_id},
+            )
 
 
 class PackageStatusCollectedObserver(ICollectionObserver):
@@ -119,7 +111,10 @@ class CollectionEventSubject:
         self._observers.append(observer)
 
     def notify(self, db: Session, event: Dict[str, Any]) -> None:
-        for obs in self._observers:
-            obs.update(db, event)
-
-        db.commit()
+        try:
+            for obs in self._observers:
+                obs.update(db, event)
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise

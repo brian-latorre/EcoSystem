@@ -1,7 +1,17 @@
+import re
+from pathlib import Path
+from fastapi.responses import FileResponse
+from sqlalchemy import select, or_
+from app.core.config import get_settings
+from app.modules.waste_reports.models import (
+    AbandonedWasteReport,
+    WasteReportImage
+)
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.core.media import InvalidImageError
 from app.modules.auth.dependencies import get_current_user, require_roles
 from app.modules.auth.models import UserRole
 from app.modules.waste_reports.schemas import (WasteReportCreate, WasteReportResponse)
@@ -38,12 +48,16 @@ def create_report(
         )
     try:
         return service.create_waste_report(payload)
-    except InvalidWasteReportLocation as exc:
+
+    except (
+        InvalidWasteReportLocation,
+        InvalidImageError
+    ) as exc:
+
         raise HTTPException(
             status_code=422,
             detail=str(exc)
         ) from exc
-
 
 @router.get(
     "/pending",
@@ -79,3 +93,82 @@ def resolve_report(
             status_code=409,
             detail=str(exc)
         ) from exc
+
+@router.get("/images/{filename}")
+def get_waste_report_image(
+    filename: str,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+
+    # 1. Validar que el nombre corresponda al formato generado
+    if not re.fullmatch(r"[a-f0-9]{32}\.webp", filename):
+        raise HTTPException(
+            status_code=404,
+            detail="Imagen no encontrada"
+        )
+
+    # 2. Verificar que la imagen esté registrada
+    image = db.scalar(
+        select(WasteReportImage).where(
+            WasteReportImage.file_path == filename
+        )
+    )
+
+    if image is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Imagen no encontrada"
+        )
+
+    # 3. Verificar que exista una denuncia asociada
+    image_url = (
+        f"{get_settings().API_V1_STR}"
+        f"/waste-reports/images/{filename}"
+    )
+
+    stmt = select(AbandonedWasteReport.id).where(
+        AbandonedWasteReport.photo_evidence_url == image_url
+    )
+
+    # Si el usuario no es ADMIN o COORDINADOR, restringir a denuncias pendientes o propias
+    if current_user.get("role") not in (
+        UserRole.ADMIN.value,
+        UserRole.COORDINADOR.value
+    ):
+        stmt = stmt.where(
+            or_(
+                AbandonedWasteReport.status == "PENDIENTE",
+                AbandonedWasteReport.citizen_id
+                == current_user["user_id"]
+            )
+        )
+
+    if db.scalar(stmt.limit(1)) is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Imagen no encontrada"
+        )
+
+    # 4. Obtener la ruta física
+    directory = Path(
+        get_settings().MEDIA_UPLOAD_DIR
+    ).resolve()
+
+    file_path = (directory / filename).resolve()
+
+    # 5. Comprobar que el archivo esté dentro del directorio
+    if file_path.parent != directory or not file_path.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Imagen no encontrada"
+        )
+
+    # 6. Retornar la fotografía
+    return FileResponse(
+        path=file_path,
+        media_type="image/webp",
+        headers={
+            "Cache-Control": "private, no-store"
+        }
+    )

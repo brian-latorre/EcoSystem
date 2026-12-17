@@ -41,3 +41,49 @@ class AbandonedWasteReport(Base):
         DateTime,
         default=datetime.utcnow
         )
+
+class WasteReportImage(Base):
+    __tablename__ = "waste_report_images"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True
+    )
+
+    file_path: Mapped[str] = mapped_column(
+        String(300),
+        unique=True,
+        nullable=False
+    )
+
+    sha256_hash: Mapped[str] = mapped_column(
+        String(64),
+        unique=True,
+        nullable=False
+    )
+
+    mime_type: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False
+    )
+
+    size_bytes: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False
+    )
+
+    width: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False
+    )
+
+    height: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=datetime.utcnow,
+        nullable=False
+    )

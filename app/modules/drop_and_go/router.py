@@ -12,6 +12,7 @@ from app.modules.drop_and_go.schemas import (
     DropAndGoResponse,
 )
 from app.modules.drop_and_go.service import DropAndGoService
+from app.modules.drop_and_go.observers import ContainerUnavailableError
 
 
 router = APIRouter(
@@ -75,7 +76,10 @@ def mark_container_emptied(
     service: DropAndGoService = Depends(get_drop_and_go_service),
     _: dict = Depends(require_roles(*DRIVER_ROLES)),
 ):
-    return service.mark_container_emptied(container_code)
+    try:
+        return service.mark_container_emptied(container_code)
+    except ContainerUnavailableError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.post("/sectors/{zone_sector}/announce-arrival")

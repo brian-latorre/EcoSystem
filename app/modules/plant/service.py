@@ -42,7 +42,7 @@ class PlantService:
         return self._repository.list_recent_records()
 
     def process_package(self, package_code: str, payload: PlantProcessInput) -> PlantProcessResponse:
-        package = self._repository.find_package_by_code(package_code)
+        package = self._repository.find_package_by_code(package_code, lock=True)
         if not package:
             raise PackageNotFoundError(f"Paquete {package_code} no encontrado")
 

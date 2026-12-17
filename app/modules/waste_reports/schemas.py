@@ -6,12 +6,11 @@ ALLOWED_PHOTO_PREFIXES = (
     "data:image/jpeg;base64,",
     "data:image/png;base64,",
     "data:image/webp;base64,",
-    "/static/",
-    "https://",
-    "http://",
-)
-MAX_PHOTO_EVIDENCE_CHARS = 2_000_000
+    )
 
+MAX_PHOTO_EVIDENCE_CHARS = (
+    4 * ((5 * 1024 * 1024 + 2) // 3)+ 23
+    )
 
 class WasteReportCreate(BaseModel):
     citizen_id: int = Field(
@@ -40,7 +39,7 @@ class WasteReportCreate(BaseModel):
         if not any(cleaned.startswith(prefix) for prefix in ALLOWED_PHOTO_PREFIXES):
             raise ValueError(
                 "Formato de evidencia fotográfica no permitido "
-                "(use imagen JPEG/PNG/WebP en base64 o URL válida)"
+                "(use una imagen JPEG, PNG o WebP en Base64)"
             )
         return cleaned
 

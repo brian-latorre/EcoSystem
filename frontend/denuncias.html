@@ -536,20 +536,79 @@
 
       const photo = report.photo_evidence_url || "";
 
+      // Fotografías optimizadas almacenadas en el backend
       if (
+        /^\/api\/v1\/waste-reports\/images\/[a-f0-9]{32}\.webp$/.test(photo)
+      ) {
+        const image = document.createElement("img");
+
+        image.alt = "Evidencia de la denuncia";
+
+        wrapper.appendChild(image);
+
+        loadProtectedImage(photo, image);
+      }
+
+      // Compatibilidad con fotografías antiguas
+      else if (
         photo.startsWith("data:image/jpeg;base64,") ||
         photo.startsWith("data:image/png;base64,") ||
+        photo.startsWith("data:image/webp;base64,") ||
         photo.startsWith("/static/") ||
         photo.startsWith("https://")
       ) {
         const image = document.createElement("img");
+
         image.src = photo;
         image.alt = "Evidencia de la denuncia";
         image.loading = "lazy";
+
         wrapper.appendChild(image);
       }
 
       return wrapper;
+    }
+
+    async function loadProtectedImage(photoUrl, imageElement) {
+      try {
+        const response = await fetch(photoUrl, {
+          method: "GET",
+          headers: getAuthHeaders(),
+          cache: "no-store",
+          redirect: "error"
+        });
+
+        if (!response.ok) {
+          throw new Error("HTTP " + response.status);
+        }
+
+        const blob = await response.blob();
+
+        if (blob.type !== "image/webp") {
+          throw new Error("Formato de imagen inesperado");
+        }
+
+        const objectUrl = URL.createObjectURL(blob);
+
+        imageElement.addEventListener("load", () => {
+          URL.revokeObjectURL(objectUrl);
+        }, { once: true });
+
+        imageElement.addEventListener("error", () => {
+          URL.revokeObjectURL(objectUrl);
+        }, { once: true });
+
+        imageElement.src = objectUrl;
+
+      } catch (error) {
+
+        imageElement.alt = "Evidencia fotográfica no disponible";
+
+        console.error(
+          "Error al cargar la fotografía:",
+          error
+        );
+      }
     }
 
     function getAuthHeaders(withJson = false) {
@@ -600,7 +659,7 @@
             fillOpacity: 0.85,
             weight: 2
           })
-          .bindPopup(createPopup(report))
+          .bindPopup(() => createPopup(report))
           .addTo(pendingLayer);
         }
 

@@ -120,12 +120,12 @@ class ContainerRepository:
         return list(self.db.scalars(stmt).all())
 
     # Actualizar un contenedor existente
-    def update(self,
+    def prepare_update(self,
         container_id: int,
         payload: ContainerUpdate ) -> Container | None:
 
         # Buscar el contenedor
-        container = self.db.get(Container, container_id)
+        container = self.db.get(Container, container_id, with_for_update=True, populate_existing=True)
 
         if container is None or container.status == "INACTIVO":
             return None
@@ -149,22 +149,12 @@ class ContainerRepository:
         container.latitude = payload.latitude
         container.longitude = payload.longitude
         container.capacity_kg = payload.capacity_kg
-        container.report_threshold = payload.report_threshold
 
         # Sincronizar las coordenadas con PostGIS
         container.geom = WKTElement(
             f"POINT({payload.longitude} {payload.latitude})",
             srid=4326
         )
-
-        # Guardar los cambios
-        try:
-            self.db.commit()
-            self.db.refresh(container)
-
-        except Exception:
-            self.db.rollback()
-            raise
 
         return container
 

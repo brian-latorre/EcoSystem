@@ -1,7 +1,10 @@
 venv/
+.venv/
+env/
 .git/
 .githooks/
 .pytest_cache/
 __pycache__/
 *.pyc
 .env
+storage/uploads/

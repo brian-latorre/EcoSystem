@@ -17,9 +17,11 @@ class PlantRepository:
     def _normalize_code(package_code: str) -> str:
         return package_code.strip().lstrip("#").upper()
 
-    def find_package_by_code(self, package_code: str) -> Optional[DropAndGoRequest]:
+    def find_package_by_code(self, package_code: str, *, lock: bool = False) -> Optional[DropAndGoRequest]:
         normalized = self._normalize_code(package_code)
         stmt = select(DropAndGoRequest).where(DropAndGoRequest.package_code == normalized)
+        if lock:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         return self._db.scalar(stmt)
 
     def list_pending_packages(self) -> List[DropAndGoRequest]:
@@ -52,7 +54,9 @@ class PlantRepository:
         self._db.add(record)
 
         new_balance = 0
-        citizen = self._db.get(User, package.citizen_id)
+        citizen = self._db.get(
+            User, package.citizen_id, with_for_update=True, populate_existing=True
+        )
         if citizen:
             citizen.eco_points_balance += points_awarded
             new_balance = citizen.eco_points_balance

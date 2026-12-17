@@ -21,7 +21,14 @@ router = APIRouter(
     tags=["Gestión Geoespacial de Contenedores"]
 )
 
-ADMIN_ROLES = (UserRole.ADMIN, UserRole.COORDINADOR, UserRole.SUPERVISOR)
+CALIBRATION_ROLES = (UserRole.ADMIN, UserRole.COORDINADOR)
+ADMIN_ROLES = (*CALIBRATION_ROLES, UserRole.SUPERVISOR)
+
+
+def check_calibration_access(payload: ContainerCreate | ContainerUpdate, user: dict):
+    if "report_threshold" in payload.model_fields_set and user["role"] not in CALIBRATION_ROLES:
+        raise HTTPException(status_code=403, detail="Sin permiso para calibrar contenedores")
+
 
 # GET: Contenedores cercanos en GeoJSON
 class ReportFullInput(BaseModel):
@@ -37,8 +44,9 @@ class ReportFullInput(BaseModel):
 def create_container(
     payload: ContainerCreate,
     db: Session = Depends(get_db),
-    _: dict = Depends(require_roles(*ADMIN_ROLES)),
+    user: dict = Depends(require_roles(*ADMIN_ROLES)),
 ):
+    check_calibration_access(payload, user)
     repo = ContainerRepository(db)
     return repo.create(payload)
 
@@ -89,22 +97,10 @@ def update_container(
     container_id: int,
     payload: ContainerUpdate,
     db: Session = Depends(get_db),
-    _: dict = Depends(require_roles(*ADMIN_ROLES)),
+    user: dict = Depends(require_roles(*ADMIN_ROLES)),
 ):
-    repo = ContainerRepository(db)
-
-    container = repo.update(
-        container_id=container_id,
-        payload=payload
-    )
-
-    if container is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Contenedor no encontrado o inactivo"
-        )
-
-    return container
+    check_calibration_access(payload, user)
+    return ContainerThresholdService(db).update_container(container_id, payload)
 
 
 # DELETE: Desactivar un contenedor
@@ -168,7 +164,7 @@ def update_container_threshold(
     container_id: int,
     payload: ContainerThresholdUpdate,
     db: Session = Depends(get_db),
-    _: dict = Depends(require_roles(UserRole.ADMIN, UserRole.COORDINADOR)),
+    _: dict = Depends(require_roles(*CALIBRATION_ROLES)),
 ):
     service = ContainerThresholdService(db)
     return service.update_container_threshold(

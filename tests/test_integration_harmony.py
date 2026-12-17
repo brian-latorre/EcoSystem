@@ -1,3 +1,6 @@
+import base64
+from io import BytesIO
+from PIL import Image
 from datetime import datetime
 from types import SimpleNamespace
 from fastapi.testclient import TestClient
@@ -10,6 +13,20 @@ from app.modules.waste_reports.service import (
     WasteReportNotFound,
 )
 
+def generate_valid_photo():
+    buffer = BytesIO()
+
+    Image.new(
+        "RGB",
+        (128, 128),
+        "green"
+    ).save(buffer, format="PNG")
+
+    encoded = base64.b64encode(
+        buffer.getvalue()
+    ).decode("ascii")
+
+    return f"data:image/png;base64,{encoded}"
 
 class InMemoryWasteReportService:
     def __init__(self):
@@ -67,6 +84,7 @@ def test_all_module_routes_and_static_portal_are_mounted():
         "/api/v1/governance/staff",
         "/api/v1/waste-reports/pending",
         "/api/v1/waste-reports/{report_id}/resolve",
+        "/api/v1/waste-reports/images/{filename}",
         "/api/v1/plant/material-specs",
         "/api/v1/plant/packages/pending",
         "/api/v1/plant/packages/{package_code}/process",
@@ -100,7 +118,7 @@ def test_waste_reports_create_list_and_resolve_contract():
             json={
                 "citizen_id": 1,
                 "description": "Basura fuera de rango",
-                "photo_evidence_url": "data:image/jpeg;base64,abc",
+                "photo_evidence_url": generate_valid_photo(),
                 "address_reference": "Lima Cercado",
                 "latitude": -12.10,
                 "longitude": -77.03,
@@ -114,7 +132,7 @@ def test_waste_reports_create_list_and_resolve_contract():
             json={
                 "citizen_id": 1,
                 "description": "Desmonte en esquina",
-                "photo_evidence_url": "data:image/jpeg;base64,abc",
+                "photo_evidence_url": generate_valid_photo(),
                 "address_reference": "Av. Alcázar cdra. 4",
                 "latitude": -12.0271,
                 "longitude": -77.0315,

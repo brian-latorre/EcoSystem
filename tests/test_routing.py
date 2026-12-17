@@ -112,6 +112,9 @@ def test_strategy_edge_case_empty_nodes():
 
 
 def test_osrm_client_and_adapter_convert_geojson_lon_lat_to_lat_lon_and_cache(monkeypatch):
+    # HTTP client is simulated; ignore incompatible host proxy configuration.
+    monkeypatch.setenv("NO_PROXY", "*")
+    monkeypatch.setenv("no_proxy", "*")
     calls = {"count": 0}
 
     def fake_get(self, url, params=None, **kwargs):
@@ -159,6 +162,9 @@ def test_osrm_client_and_adapter_convert_geojson_lon_lat_to_lat_lon_and_cache(mo
 
 
 def test_route_planner_context_and_differentiated_haversine_vs_road(monkeypatch):
+    # HTTP client is simulated; ignore incompatible host proxy configuration.
+    monkeypatch.setenv("NO_PROXY", "*")
+    monkeypatch.setenv("no_proxy", "*")
     def fake_get(self, url, params=None, **kwargs):
         coords_part = url.split("/driving/")[1]
         pts = [tuple(map(float, pair.split(","))) for pair in coords_part.split(";")]
@@ -373,6 +379,9 @@ def test_optimal_daily_defaults_to_two_opt_and_supports_dynamic_origin_with_depo
 
 
 def test_adapter_cache_rounding_and_ttl_expiration(monkeypatch):
+    # HTTP client is simulated; ignore incompatible host proxy configuration.
+    monkeypatch.setenv("NO_PROXY", "*")
+    monkeypatch.setenv("no_proxy", "*")
     calls = {"count": 0}
     now = {"t": 100.0}
 

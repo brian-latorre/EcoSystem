@@ -1,29 +1,24 @@
 # EcoSystem — Plataforma de Reciclaje Urbano y Logística Municipal (Rímac)
 
-Sistema web geoespacial para la gestión integral de puntos de reciclaje, recolección optimizada por demanda (TSP sobre red vial real), trazabilidad Drop & Go, pesaje en planta con acreditación asíncrona de EcoPuntos y fiscalización ambiental en el distrito del Rímac.
+Sistema web geoespacial para la gestión integral de puntos de reciclaje, recolección optimizada por demanda (TSP sobre red vial real), trazabilidad Drop & Go, pesaje en planta con acreditación transaccional de EcoPuntos y fiscalización ambiental en el distrito del Rímac.
 
 ---
 
-## Arquitectura en 4 Capas
+## Arquitectura y documentación
 
-Cada módulo en `app/modules/` sigue una arquitectura cerrada:
+La [guía técnica del Sprint 3](docs/GUIA_TECNICA_SPRINT_3.md) describe las capas, el modelo relacional y espacial, la calibración, las fotografías, los EcoPuntos y los volúmenes Docker. Incluye diagramas y enlaces al código y a las pruebas.
 
-```text
-router.py (Presentación / HTTP + RBAC)
-   └─▶ service.py (Aplicación / Reglas de negocio y patrones)
-          └─▶ models.py + interfaces ABC (Dominio)
-                 └─▶ repository.py / adapters.py (Infraestructura / PostGIS / HTTP)
-```
+FastAPI publica los portales en `/app` y la API bajo `/api/v1`. Los routers validan las peticiones con Pydantic y aplican las dependencias de acceso. Los servicios coordinan las reglas de negocio. Los modelos SQLAlchemy describen los datos y los repositorios y adaptadores gestionan la persistencia y las integraciones.
 
 Módulos activos:
 - `auth`: Registro vecinal, login JWT y guardas RBAC (`CIUDADANO`, `CONDUCTOR`, `OPERARIO`, `ADMIN`, `COORDINADOR`, `SUPERVISOR`).
 - `containers`: CRUD geoespacial PostGIS, validación de límite distrital del Rímac (`ST_Covers`), búsqueda por radio (`ST_DWithin`), umbrales dinámicos (global e individual) y votación ciudadana sin duplicados.
-- `routing`: Motor TSP con estrategias intercambiables (`haversine`, `road` OSRM/ORS, `two_opt`), bloqueos viales con desvío automático y fallback geodésico resiliente.
+- `routing`: planificación por vecino más cercano, red vial y 2-opt, con adaptadores para OSRM y OpenRouteService.
 - `drop_and_go`: Generación de códigos de bolsa (`ECO-2026-XXXX`), alertas por sector mediante Observer + Decorator.
 - `plant`: Recepción, pesaje verificado, detección de contaminación (Factory Method + Flyweight) y acreditación de EcoPuntos.
 - `governance`: Administración de políticas dinámicas (umbral por defecto, multiplicadores por material) y nómina de personal operativo.
 - `waste_reports`: Denuncias georreferenciadas de residuos en vía pública dentro del Rímac.
-- `feedback`: Registro abierto de incidencias y apreciaciones de usuario y bandeja de resolución administrativa.
+- `rewards`: catálogo, saldo individual, movimientos, canjes y validación de cupones.
 
 ---
 
@@ -62,11 +57,12 @@ Accesos locales:
 
 - **Suite unitaria e integración (sin requerir PostgreSQL local):**
   ```bash
-  pytest -v --ignore=tests/containers --ignore=tests/test_waste_reports.py --ignore=tests/test_integration_harmony.py --ignore=tests/test_governance_staff.py
+  pytest -v --ignore=tests/test_rewards_concurrency.py --ignore=tests/containers --ignore=tests/test_waste_reports.py --ignore=tests/test_integration_harmony.py --ignore=tests/test_governance_staff.py
   ```
 - **Suite completa (requiere PostgreSQL/PostGIS activo con base `ecosystem_test_db`):**
   ```bash
-  pytest -v
+  # Configura DATABASE_URL para que apunte a ecosystem_test_db antes de ejecutar.
+  python -m pytest -v
   ```
 
 ---
@@ -84,4 +80,4 @@ Contraseña común para todas las cuentas de demostración: **`eco2026`**
 
 ---
 
-> La documentación técnica extendida (modelo de datos, arquitectura y guías operativas) se mantiene en **BookStack**.
+> La [guía técnica versionada](docs/GUIA_TECNICA_SPRINT_3.md) se puede consultar junto con el código de esta rama.

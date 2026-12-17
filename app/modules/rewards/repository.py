@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from typing import List, Optional, Tuple
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,6 +15,22 @@ from app.modules.rewards.models import (
 class RewardRepository:
     def __init__(self, db: Session):
         self._db = db
+
+    @contextmanager
+    def transaction(self):
+        """Mantiene los bloqueos hasta validar y construir la respuesta."""
+        try:
+            yield
+            self._db.commit()
+        except Exception:
+            self._db.rollback()
+            raise
+
+    def lock_user(self, user_id: int) -> Optional[User]:
+        return self._db.get(User, user_id, with_for_update=True, populate_existing=True)
+
+    def lock_reward(self, reward_id: int) -> Optional[RewardItem]:
+        return self._db.get(RewardItem, reward_id, with_for_update=True, populate_existing=True)
 
     def list_catalog(self, include_inactive: bool = False) -> List[RewardItem]:
         stmt = select(RewardItem)
@@ -68,15 +85,14 @@ class RewardRepository:
         )
         return list(self._db.scalars(stmt).all())
 
-    def get_redemption_by_coupon(self, coupon_code: str) -> Optional[RewardRedemption]:
+    def lock_redemption_by_coupon(self, coupon_code: str) -> Optional[RewardRedemption]:
         normalized = coupon_code.strip().upper()
         stmt = select(RewardRedemption).where(RewardRedemption.coupon_code == normalized)
-        return self._db.scalar(stmt)
+        return self._db.scalar(stmt.with_for_update().execution_options(populate_existing=True))
 
     def mark_redemption_delivered(self, redemption: RewardRedemption) -> RewardRedemption:
         redemption.status = RedemptionStatus.ENTREGADO.value
-        self._db.commit()
-        self._db.refresh(redemption)
+        self._db.flush()
         return redemption
 
     def add_wallet_transaction(
@@ -110,34 +126,27 @@ class RewardRepository:
         coupon_code: str,
     ) -> Tuple[RewardRedemption, RewardItem, int]:
         """Descuenta saldo y stock, emite cupón y registra débito en un único commit."""
-        try:
-            user.eco_points_balance -= reward.points_cost
-            reward.stock -= 1
+        user.eco_points_balance -= reward.points_cost
+        reward.stock -= 1
 
-            redemption = RewardRedemption(
-                coupon_code=coupon_code,
-                user_id=user.id,
-                reward_id=reward.id,
-                points_spent=reward.points_cost,
-                status=RedemptionStatus.EMITIDO.value,
-            )
-            self._db.add(redemption)
+        redemption = RewardRedemption(
+            coupon_code=coupon_code,
+            user_id=user.id,
+            reward_id=reward.id,
+            points_spent=reward.points_cost,
+            status=RedemptionStatus.EMITIDO.value,
+        )
+        self._db.add(redemption)
 
-            self.add_wallet_transaction(
-                user_id=user.id,
-                transaction_type=WalletTransactionType.DEBITO,
-                points_delta=-reward.points_cost,
-                balance_after=user.eco_points_balance,
-                reference_code=coupon_code,
-                description=f"Canje de recompensa: {reward.name}",
-                commit=False,
-            )
+        self.add_wallet_transaction(
+            user_id=user.id,
+            transaction_type=WalletTransactionType.DEBITO,
+            points_delta=-reward.points_cost,
+            balance_after=user.eco_points_balance,
+            reference_code=coupon_code,
+            description=f"Canje de recompensa: {reward.name}",
+            commit=False,
+        )
 
-            self._db.commit()
-            self._db.refresh(redemption)
-            self._db.refresh(reward)
-            self._db.refresh(user)
-            return redemption, reward, user.eco_points_balance
-        except Exception:
-            self._db.rollback()
-            raise
+        self._db.flush()
+        return redemption, reward, user.eco_points_balance

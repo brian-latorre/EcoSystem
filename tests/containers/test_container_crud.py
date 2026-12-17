@@ -203,3 +203,20 @@ def test_soft_delete_twice(client):
 
     assert first_response.status_code == 204
     assert second_response.status_code == 404
+
+def test_crud_respects_threshold_access_and_preserves_omitted_field(client):
+    from app.modules.auth.security import create_access_token
+
+    token = create_access_token(2, "SUPERVISOR", "supervisor@example.org")
+    supervisor = {"Authorization": f"Bearer {token}"}
+    payload = dict(container_payload(), report_threshold=7)
+    assert client.post(BASE_URL, headers=supervisor, json=payload).status_code == 403
+    created = client.post(BASE_URL, json=payload)
+    assert created.status_code == 201
+    url = BASE_URL + str(created.json()["id"])
+    reset = dict(update_payload(), report_threshold=None)
+    assert client.put(url, headers=supervisor, json=reset).status_code == 403
+    updated = client.put(url, headers=supervisor, json=update_payload())
+    assert updated.status_code == 200
+    assert updated.json()["report_threshold"] == 7
+    assert client.put(url, json=reset).json()["report_threshold"] is None

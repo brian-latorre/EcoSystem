@@ -54,6 +54,10 @@ def update_system_parameter(
     service: GovernanceService = Depends(get_governance_service),
     _: dict = Depends(require_roles(*ADMIN_ONLY)),
 ):
+    if param_key == "DEFAULT_CONTAINER_REPORT_THRESHOLD" and not (
+        payload.param_value.is_integer() and 1 <= payload.param_value <= 50
+    ):
+        raise HTTPException(status_code=422, detail="El umbral debe ser un entero de 1 a 50")
     return service.update_parameter(param_key, payload)
 
 
