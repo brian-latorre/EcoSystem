@@ -129,3 +129,23 @@ def test_seed_creates_coordinator_and_supervisor_idempotently(monkeypatch):
         assert sup is not None
         assert sup.role == UserRole.SUPERVISOR
         assert sup.zone_sector == "Rímac Centro"
+
+
+def test_openapi_exposes_http_bearer_security_scheme():
+    client = TestClient(app)
+    res = client.get("/openapi.json")
+    assert res.status_code == 200
+    spec = res.json()
+
+    schemes = spec.get("components", {}).get("securitySchemes", {})
+    assert "HTTPBearer" in schemes
+    assert schemes["HTTPBearer"]["type"] == "http"
+    assert schemes["HTTPBearer"]["scheme"] == "bearer"
+
+    me_security = spec["paths"]["/api/v1/auth/me"]["get"].get("security", [])
+    assert {"HTTPBearer": []} in me_security
+
+    validate_security = spec["paths"]["/api/v1/rewards/redemptions/{coupon_code}/validate"][
+        "post"
+    ].get("security", [])
+    assert {"HTTPBearer": []} in validate_security

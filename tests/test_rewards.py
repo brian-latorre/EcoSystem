@@ -360,3 +360,74 @@ def test_wallet_and_redeem_require_citizen_and_ignore_foreign_identity():
         assert theirs["redemptions"] == theirs["transactions"] == []
     finally:
         app.dependency_overrides.clear()
+
+
+def test_get_redemption_coupon_status_is_readonly_and_enforces_rbac():
+    client, sessions, citizen_token, admin_token, _citizen_id = _setup_rewards_test_env()
+    try:
+        catalog = client.get("/api/v1/rewards/catalog").json()
+        bag = next(item for item in catalog if item["code"] == "REW-ECO-BAG")
+
+        redeem_res = client.post(
+            "/api/v1/rewards/redeem",
+            json={"reward_id": bag["id"]},
+            headers={"Authorization": f"Bearer {citizen_token}"},
+        )
+        assert redeem_res.status_code == 201
+        coupon_code = redeem_res.json()["coupon_code"]
+
+        # Sin token -> 401; ciudadano -> 403; inexistente -> 404
+        assert client.get(f"/api/v1/rewards/redemptions/{coupon_code}").status_code == 401
+        assert (
+            client.get(
+                f"/api/v1/rewards/redemptions/{coupon_code}",
+                headers={"Authorization": f"Bearer {citizen_token}"},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.get(
+                "/api/v1/rewards/redemptions/ECO-CANJE-INEXISTENTE",
+                headers={"Authorization": f"Bearer {admin_token}"},
+            ).status_code
+            == 404
+        )
+
+        # Consulta de solo lectura por ADMIN, COORDINADOR y SUPERVISOR
+        coord_token = create_access_token(76, UserRole.COORDINADOR.value, "coord@rimac.pe")
+        sup_token = create_access_token(77, UserRole.SUPERVISOR.value, "sup@rimac.pe")
+        for token in (admin_token, coord_token, sup_token):
+            res = client.get(
+                f"/api/v1/rewards/redemptions/{coupon_code}",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert res.status_code == 200
+            body = res.json()
+            assert body["coupon_code"] == coupon_code
+            assert body["reward_name"] == bag["name"]
+            assert body["points_spent"] == bag["points_cost"]
+            assert body["status"] == "EMITIDO"
+            assert body["created_at"]
+
+        # Confirmar que la consulta no alteró el estado en base de datos
+        with sessions() as db:
+            row = db.scalar(
+                select(RewardRedemption).where(RewardRedemption.coupon_code == coupon_code)
+            )
+            assert row is not None
+            assert row.status == "EMITIDO"
+
+        # Tras validar, la consulta refleja ENTREGADO
+        val_res = client.post(
+            f"/api/v1/rewards/redemptions/{coupon_code}/validate",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert val_res.status_code == 200
+        after_res = client.get(
+            f"/api/v1/rewards/redemptions/{coupon_code}",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert after_res.status_code == 200
+        assert after_res.json()["status"] == "ENTREGADO"
+    finally:
+        app.dependency_overrides.clear()
