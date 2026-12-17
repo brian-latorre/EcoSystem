@@ -3,7 +3,9 @@ from pathlib import Path
 from sqlalchemy import select, text
 from geoalchemy2.elements import WKTElement
 from app.core.database import SessionLocal
-from app.modules.containers.models import Container
+from app.modules.containers.models import Container, ContainerCitizenReport
+
+DEMO_PRIOR_REPORTER_BASE_ID = 900000
 
 # Datos de semilla para contenedores en RIMAC
 RIMAC_SEED_CONTAINERS = [
@@ -41,7 +43,7 @@ RIMAC_SEED_CONTAINERS = [
         "lat": -12.0348,
         "lon": -77.0232,
         "status": "DISPONIBLE",
-        "reports": 1
+        "reports": 2
     },
     {
         "code": "CONT-RIMAC-05",
@@ -92,6 +94,26 @@ def seed_rimac_boundary(db):
     )
 
 
+def _seed_prior_reports(db, container_id: int, reports_count: int) -> None:
+    if reports_count <= 0:
+        return
+    for idx in range(1, reports_count + 1):
+        sentinel_citizen_id = DEMO_PRIOR_REPORTER_BASE_ID + idx
+        existing_vote = db.scalar(
+            select(ContainerCitizenReport.id).where(
+                ContainerCitizenReport.container_id == container_id,
+                ContainerCitizenReport.citizen_id == sentinel_citizen_id,
+            )
+        )
+        if existing_vote is None:
+            db.add(
+                ContainerCitizenReport(
+                    container_id=container_id,
+                    citizen_id=sentinel_citizen_id,
+                )
+            )
+
+
 def run_seed():
     db = SessionLocal()
     created = 0
@@ -135,6 +157,9 @@ def run_seed():
                     capacity_kg=150.0
                 )
                 db.add(container)
+                db.flush()
+                if item["status"] == "DISPONIBLE" and item["reports"] > 0:
+                    _seed_prior_reports(db, container.id, item["reports"])
             else:
                 db.execute(
                     text(
@@ -156,6 +181,12 @@ def run_seed():
                         "reports": item["reports"],
                     },
                 )
+                if item["status"] == "DISPONIBLE" and item["reports"] > 0:
+                    container_id = db.execute(
+                        text("SELECT id FROM containers WHERE code = :code"),
+                        {"code": item["code"]},
+                    ).scalar_one()
+                    _seed_prior_reports(db, container_id, item["reports"])
             created += 1
 
         db.commit()

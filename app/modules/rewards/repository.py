@@ -85,6 +85,11 @@ class RewardRepository:
         )
         return list(self._db.scalars(stmt).all())
 
+    def get_redemption_by_coupon(self, coupon_code: str) -> Optional[RewardRedemption]:
+        normalized = coupon_code.strip().upper()
+        stmt = select(RewardRedemption).where(RewardRedemption.coupon_code == normalized)
+        return self._db.scalar(stmt)
+
     def lock_redemption_by_coupon(self, coupon_code: str) -> Optional[RewardRedemption]:
         normalized = coupon_code.strip().upper()
         stmt = select(RewardRedemption).where(RewardRedemption.coupon_code == normalized)
