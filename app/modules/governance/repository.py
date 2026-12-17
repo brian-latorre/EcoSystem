@@ -1,8 +1,6 @@
-import hashlib
 from typing import Any, Dict, List
-from sqlalchemy import Boolean, Integer, String, func, select, text
-from sqlalchemy.orm import Session, Mapped, mapped_column
-from app.core.database import Base
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session
 from app.modules.governance.models import MaterialPointMultiplier, SystemParameterPolicy
 from app.modules.governance.schemas import (
     MultiplierCreateInput,
@@ -10,24 +8,8 @@ from app.modules.governance.schemas import (
     StaffCreateInput,
 )
 
-try:
-    from app.modules.auth.models import User
-    from app.modules.auth.security import hash_password
-except ImportError:
-    def hash_password(password: str) -> str:
-        return hashlib.sha256(password.encode()).hexdigest()
-
-    class User(Base):
-        __tablename__ = "users"
-        __table_args__ = {"extend_existing": True}
-        id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-        full_name: Mapped[str] = mapped_column(String(120), nullable=False)
-        email: Mapped[str] = mapped_column(String(120), unique=True, index=True, nullable=False)
-        password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-        role: Mapped[str] = mapped_column(String(30), default="CIUDADANO", nullable=False)
-        zone_sector: Mapped[str] = mapped_column(String(80), default="Rímac Centro", nullable=False)
-        eco_points_balance: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-        is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+from app.modules.auth.models import User
+from app.modules.auth.security import hash_password
 
 
 STAFF_ROLES = ["CONDUCTOR", "OPERARIO", "COORDINADOR", "SUPERVISOR"]

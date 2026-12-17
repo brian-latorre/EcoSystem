@@ -1,14 +1,22 @@
 ﻿from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class DropAndGoCreateInput(BaseModel):
     citizen_id: int = Field(..., gt=0)
-    container_code: str = Field(..., min_length=1, examples=["CONT-RIMAC-01"])
-    material_type: str = Field(..., min_length=1, examples=["PLASTICO"])
-    weight_range_declared: str = Field(..., min_length=1, examples=["5-10kg"])
-    zone_sector: str = Field("Rímac Centro", min_length=1, examples=["Rímac Centro"])
+    container_code: str = Field(..., min_length=1, max_length=30, examples=["CONT-RIMAC-01"])
+    material_type: str = Field(..., min_length=1, max_length=40, examples=["PLASTICO"])
+    weight_range_declared: str = Field(..., min_length=1, max_length=30, examples=["5-10kg"])
+    zone_sector: str = Field("Rímac Centro", min_length=1, max_length=80, examples=["Rímac Centro"])
+
+    @field_validator("container_code", "material_type", "weight_range_declared", "zone_sector")
+    @classmethod
+    def strip_nonempty(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("El campo no puede estar vacío")
+        return value
 
 
 class DropAndGoResponse(BaseModel):

@@ -1,4 +1,6 @@
 venv/
+.venv/
+env/
 .git/
 .githooks/
 .pytest_cache/

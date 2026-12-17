@@ -113,7 +113,7 @@ class WasteReportService:
         )
 
     def resolve_report(self, report_id: int):
-        report = self.repo.find_by_id(report_id)
+        report = self.repo.find_by_id(report_id, lock=True)
 
         if report is None:
             raise WasteReportNotFound(

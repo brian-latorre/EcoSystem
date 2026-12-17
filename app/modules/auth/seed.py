@@ -82,7 +82,6 @@ def run_seed():
     db = SessionLocal()
     created = 0
     try:
-        pwd_hash = hash_password("eco2026")
         for item in DEMO_USERS:
             existing = db.scalar(select(User).where(User.email == item["email"]))
             if existing:
@@ -91,7 +90,7 @@ def run_seed():
                 User(
                     full_name=item["full_name"],
                     email=item["email"],
-                    password_hash=pwd_hash,
+                    password_hash=hash_password("eco2026"),
                     role=item["role"],
                     zone_sector=item["zone_sector"],
                     eco_points_balance=item["eco_points"],

@@ -430,3 +430,24 @@ def test_image_requires_authentication(client, sample_report):
         response = anonymous_client.get(photo_url)
 
         assert response.status_code == 401
+
+def test_concurrent_resolution_returns_one_success_one_conflict(client, sample_report):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    created = client.post("/api/v1/waste-reports/", json=sample_report)
+    assert created.status_code == 201, created.text
+    report_id = created.json()["id"]
+    headers = {
+        "Authorization": f"Bearer {create_access_token(1, 'ADMIN', 'admin@rimac.gob.pe')}"
+    }
+    ready = Barrier(2, timeout=10)
+
+    def resolve(_):
+        # Distinct clients and DB sessions; synchronize requests before PATCH.
+        with TestClient(api_app, headers=headers) as worker:
+            ready.wait()
+            return worker.patch(f"/api/v1/waste-reports/{report_id}/resolve").status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(resolve, range(2))) == [200, 409]

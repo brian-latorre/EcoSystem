@@ -6,7 +6,9 @@ from app.modules.auth.schemas import (
     LoginInput,
     LoginOutput,
 )
-from app.modules.auth.security import create_access_token, hash_password
+from app.modules.auth.security import (
+    create_access_token, hash_password, is_legacy_password_hash, verify_password,
+)
 
 
 class EmailAlreadyRegisteredError(Exception):
@@ -51,15 +53,18 @@ class AuthService:
 
     def login(self, payload: LoginInput) -> LoginOutput:
         normalized_email = str(payload.email).strip().lower()
-        user = self._users.find_by_credentials(
-            normalized_email, hash_password(payload.password)
-        )
-        if not user or not user.is_active:
+        user = self._users.find_by_email(normalized_email)
+        if not user or not user.is_active or not verify_password(payload.password, user.password_hash):
             raise InvalidCredentialsError
 
         user_role = UserRole(user.role)
         if user_role != payload.expected_role:
             raise InvalidRoleError(payload.expected_role)
+
+        # Actualizar hashes heredados solo después de autenticar correctamente.
+        if is_legacy_password_hash(user.password_hash):
+            user.password_hash = hash_password(payload.password)
+            user = self._users.save(user)
 
         return LoginOutput(
             user_id=user.id,
