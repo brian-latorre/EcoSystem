@@ -73,7 +73,7 @@ body:not(.eco-public-page) > footer {
 }
 
 .eco-nav-inner {
-  max-width: 1440px;
+  max-width: var(--eco-content-width);
   margin: 0 auto;
   min-height: 60px;
   padding: 0 1.5rem;
@@ -95,29 +95,34 @@ body:not(.eco-public-page) > footer {
   display: inline-flex;
   align-items: center;
   gap: 0.625rem;
-  font-weight: 600;
-  font-size: 0.9375rem;
-  letter-spacing: -0.01em;
-  color: var(--eco-ink);
   text-decoration: none;
   flex-shrink: 0;
 }
 
 .eco-nav-brand svg {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
   color: var(--eco-green);
   flex-shrink: 0;
 }
 
-.eco-nav-district {
+.eco-nav-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.eco-nav-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--eco-ink);
+}
+
+.eco-nav-subtitle {
   font-size: 0.75rem;
   font-weight: 500;
   color: var(--eco-muted);
-  background: var(--eco-subtle);
-  border: 1px solid var(--eco-line);
-  padding: 0.125rem 0.5rem;
-  border-radius: 6px;
 }
 
 .eco-nav-links {
@@ -159,32 +164,6 @@ body:not(.eco-public-page) > footer {
   align-items: center;
   gap: 0.625rem;
   flex-shrink: 0;
-}
-
-.eco-nav-report {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.625rem;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--eco-muted);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 100ms ease-out, color 100ms ease-out;
-}
-
-.eco-nav-report:hover {
-  background: var(--eco-subtle);
-  color: var(--eco-ink);
-}
-
-.eco-nav-report svg {
-  width: 0.9375rem;
-  height: 0.9375rem;
 }
 
 .eco-nav-session {
@@ -267,233 +246,4 @@ body:not(.eco-public-page) > footer {
   .eco-nav-session {
     display: none;
   }
-}
-
-.eco-fb-float {
-  position: fixed;
-  right: 1rem;
-  bottom: 1rem;
-  z-index: 1050;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.5rem 0.85rem;
-  border-radius: 6px;
-  border: 1px solid var(--eco-line-strong);
-  background: var(--eco-card);
-  color: var(--eco-ink);
-  font-size: 0.75rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 100ms ease-out, border-color 100ms ease-out;
-}
-
-.eco-fb-float:hover {
-  background: var(--eco-subtle);
-  border-color: var(--eco-green);
-}
-
-.eco-fb-float svg {
-  width: 0.9rem;
-  height: 0.9rem;
-  color: var(--eco-green);
-}
-
-.eco-fb-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1100;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-  background: rgba(15, 23, 42, 0.4);
-}
-
-.eco-fb-backdrop.is-open {
-  display: flex;
-}
-
-.eco-fb-modal {
-  width: 100%;
-  max-width: 32rem;
-  background: var(--eco-card);
-  border: 1px solid var(--eco-line-strong);
-  border-radius: 8px;
-  overflow: hidden;
-  color: var(--eco-ink);
-}
-
-.eco-fb-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid var(--eco-line);
-}
-
-.eco-fb-title {
-  margin: 0;
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.5rem;
-  letter-spacing: -0.015em;
-  color: var(--eco-ink);
-}
-
-.eco-fb-sub {
-  margin: 0.25rem 0 0 0;
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
-  color: var(--eco-muted);
-}
-
-.eco-fb-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--eco-muted);
-  border-radius: 6px;
-  font-size: 1rem;
-  font-weight: 500;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color 100ms ease-out, color 100ms ease-out;
-}
-
-.eco-fb-close:hover {
-  background: var(--eco-subtle);
-  color: var(--eco-ink);
-}
-
-.eco-fb-form {
-  display: flex;
-  flex-direction: column;
-}
-
-.eco-fb-body {
-  padding: 1.25rem 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-}
-
-.eco-fb-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.875rem;
-}
-
-@media (max-width: 520px) {
-  .eco-fb-row {
-    grid-template-columns: 1fr;
-  }
-}
-
-.eco-fb-label {
-  display: block;
-  margin-bottom: 0.375rem;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--eco-ink);
-}
-
-.eco-fb-input,
-.eco-fb-select,
-.eco-fb-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  border: 1px solid var(--eco-line);
-  background: var(--eco-card);
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
-  font-family: inherit;
-  color: var(--eco-ink);
-  transition: border-color 100ms ease-out;
-}
-
-.eco-fb-input:focus,
-.eco-fb-select:focus,
-.eco-fb-textarea:focus {
-  outline: none;
-  border-color: var(--eco-green);
-  box-shadow: 0 0 0 1px var(--eco-green);
-}
-
-.eco-fb-textarea {
-  resize: vertical;
-  min-height: 4.75rem;
-}
-
-.eco-fb-msg {
-  display: none;
-  padding: 0.625rem 0.75rem;
-  border-radius: 6px;
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-
-.eco-fb-msg.is-ok {
-  display: block;
-  background: var(--eco-green-soft);
-  color: var(--eco-green-hover);
-  border: 1px solid var(--eco-line);
-}
-
-.eco-fb-msg.is-err {
-  display: block;
-  background: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
-}
-
-.eco-fb-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  padding: 0.875rem 1.5rem;
-  background: var(--eco-subtle);
-  border-top: 1px solid var(--eco-line);
-}
-
-.eco-fb-cancel {
-  border: 1px solid var(--eco-line);
-  background: var(--eco-card);
-  color: var(--eco-ink);
-  border-radius: 6px;
-  padding: 0.5rem 1rem;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.eco-fb-cancel:hover {
-  background: var(--eco-surface);
-}
-
-.eco-fb-submit {
-  border: none;
-  background: var(--eco-green);
-  color: #ffffff;
-  border-radius: 6px;
-  padding: 0.5rem 1rem;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 100ms ease-out;
-}
-
-.eco-fb-submit:hover {
-  background: var(--eco-green-hover);
-}
-
-.eco-fb-submit:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }

@@ -14,7 +14,7 @@ from app.modules.containers.models import ContainerCitizenReport, ContainerFullE
 from app.modules.drop_and_go.models import CitizenAlertNotification, DropAndGoRequest
 from app.modules.governance.models import MaterialPointMultiplier, SystemParameterPolicy
 from app.modules.plant.models import PlantProcessingRecord
-from app.modules.routing.models import RoadBlockage
+from app.modules.rewards.models import WalletTransaction
 from app.modules.waste_reports.router import get_waste_report_service
 from app.modules.waste_reports.service import (
     InvalidWasteReportLocation,
@@ -108,7 +108,7 @@ def _setup_full_sqlite_env():
         SystemParameterPolicy.__table__,
         MaterialPointMultiplier.__table__,
         PlantProcessingRecord.__table__,
-        RoadBlockage.__table__,
+        WalletTransaction.__table__,
     ):
         table.create(bind=engine)
 
@@ -182,13 +182,6 @@ def test_rbac_guards_enforce_401_and_403_across_sprint3_modules():
         # Routing endpoints require operational roles
         assert client.get("/api/v1/routes/optimal-daily?mode=haversine").status_code == 401
         assert client.get("/api/v1/routes/optimal-daily?mode=haversine", headers=citizen_hdr).status_code == 403
-        assert client.get("/api/v1/routes/blockages").status_code == 401
-        assert client.post(
-            "/api/v1/routes/blockages",
-            headers=citizen_hdr,
-            json={"label": "Cierre", "latitude": -12.03, "longitude": -77.03, "radius_m": 80},
-        ).status_code == 403
-        assert client.delete("/api/v1/routes/blockages/1", headers=citizen_hdr).status_code == 403
 
         # Plant operational reads require plant/admin roles
         assert client.get("/api/v1/plant/packages/pending").status_code == 401

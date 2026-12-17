@@ -168,7 +168,7 @@ def update_container_threshold(
     container_id: int,
     payload: ContainerThresholdUpdate,
     db: Session = Depends(get_db),
-    _: dict = Depends(require_roles(*ADMIN_ROLES)),
+    _: dict = Depends(require_roles(UserRole.ADMIN, UserRole.COORDINADOR)),
 ):
     service = ContainerThresholdService(db)
     return service.update_container_threshold(

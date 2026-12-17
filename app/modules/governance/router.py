@@ -5,8 +5,9 @@ from app.core.database import get_db
 from app.modules.auth.dependencies import get_current_user, require_roles
 from app.modules.auth.models import UserRole
 from app.modules.governance.schemas import (
-    ParameterUpdateInput,
+    DashboardSummaryResponse,
     MultiplierCreateInput,
+    ParameterUpdateInput,
     StaffCreateInput,
     StaffMemberResponse,
 )
@@ -22,11 +23,20 @@ router = APIRouter(
     tags=["Gobernanza y Politicas de Negocio (HU-017 / HU-018)"],
 )
 
-ADMIN_ROLES = (UserRole.ADMIN, UserRole.COORDINADOR, UserRole.SUPERVISOR)
+ADMIN_ONLY = (UserRole.ADMIN,)
+MUNICIPAL_ROLES = (UserRole.ADMIN, UserRole.COORDINADOR, UserRole.SUPERVISOR)
 
 
 def get_governance_service(db: Session = Depends(get_db)) -> GovernanceService:
     return GovernanceService(db)
+
+
+@router.get("/dashboard/summary", response_model=DashboardSummaryResponse)
+def get_dashboard_summary(
+    service: GovernanceService = Depends(get_governance_service),
+    _: dict = Depends(require_roles(*MUNICIPAL_ROLES)),
+):
+    return service.get_dashboard_summary()
 
 
 @router.get("/policies")
@@ -42,7 +52,7 @@ def update_system_parameter(
     param_key: str,
     payload: ParameterUpdateInput,
     service: GovernanceService = Depends(get_governance_service),
-    _: dict = Depends(require_roles(*ADMIN_ROLES)),
+    _: dict = Depends(require_roles(*ADMIN_ONLY)),
 ):
     return service.update_parameter(param_key, payload)
 
@@ -51,7 +61,7 @@ def update_system_parameter(
 def upsert_material_multiplier(
     payload: MultiplierCreateInput,
     service: GovernanceService = Depends(get_governance_service),
-    _: dict = Depends(require_roles(*ADMIN_ROLES)),
+    _: dict = Depends(require_roles(*ADMIN_ONLY)),
 ):
     return service.upsert_multiplier(payload)
 
@@ -64,7 +74,7 @@ def upsert_material_multiplier(
 def register_operational_staff(
     payload: StaffCreateInput,
     service: GovernanceService = Depends(get_governance_service),
-    _: dict = Depends(require_roles(*ADMIN_ROLES)),
+    _: dict = Depends(require_roles(*ADMIN_ONLY)),
 ):
     try:
         return service.register_staff(payload)
@@ -83,7 +93,7 @@ def register_operational_staff(
 @router.get("/staff", response_model=List[StaffMemberResponse])
 def list_staff(
     service: GovernanceService = Depends(get_governance_service),
-    _: dict = Depends(require_roles(*ADMIN_ROLES)),
+    _: dict = Depends(require_roles(*ADMIN_ONLY)),
 ):
     return service.list_staff()
 
@@ -92,10 +102,25 @@ def list_staff(
 def deactivate_staff_member(
     user_id: int,
     service: GovernanceService = Depends(get_governance_service),
-    _: dict = Depends(require_roles(*ADMIN_ROLES)),
+    _: dict = Depends(require_roles(*ADMIN_ONLY)),
 ):
     try:
         return service.deactivate_staff(user_id)
+    except StaffNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+
+@router.patch("/staff/{user_id}/activate")
+def activate_staff_member(
+    user_id: int,
+    service: GovernanceService = Depends(get_governance_service),
+    _: dict = Depends(require_roles(*ADMIN_ONLY)),
+):
+    try:
+        return service.activate_staff(user_id)
     except StaffNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

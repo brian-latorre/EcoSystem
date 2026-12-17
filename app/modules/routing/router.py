@@ -1,13 +1,12 @@
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from typing import Optional
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.modules.auth.dependencies import require_roles
 from app.modules.auth.models import UserRole
 from app.modules.routing.repository import RoutingContainerRepository
 from app.modules.routing.schemas import (
-    RoadBlockageCreate,
-    RoadBlockageResponse,
+    RouteMonitoringSummaryResponse,
     RoutePlanResponse,
     RoutingModeEnum,
 )
@@ -25,6 +24,12 @@ ROUTING_ROLES = (
     UserRole.SUPERVISOR,
 )
 
+MONITORING_ROLES = (
+    UserRole.ADMIN,
+    UserRole.COORDINADOR,
+    UserRole.SUPERVISOR,
+)
+
 
 def get_routing_service(db: Session = Depends(get_db)) -> RoutingService:
     return RoutingService(RoutingContainerRepository(db))
@@ -32,44 +37,19 @@ def get_routing_service(db: Session = Depends(get_db)) -> RoutingService:
 
 @router.get("/optimal-daily", response_model=RoutePlanResponse)
 def get_daily_optimal_route(
-    mode: RoutingModeEnum = Query(RoutingModeEnum.HAVERSINE),
+    mode: RoutingModeEnum = Query(RoutingModeEnum.TWO_OPT),
+    origin_lat: Optional[float] = Query(default=None, ge=-90.0, le=90.0),
+    origin_lon: Optional[float] = Query(default=None, ge=-180.0, le=180.0),
     service: RoutingService = Depends(get_routing_service),
     _: dict = Depends(require_roles(*ROUTING_ROLES)),
 ):
-    return service.compute_daily_route(mode)
+    return service.compute_daily_route(mode, origin_lat=origin_lat, origin_lon=origin_lon)
 
 
-@router.get("/blockages", response_model=List[RoadBlockageResponse])
-def list_active_road_blockages(
+@router.get("/monitoring/summary", response_model=RouteMonitoringSummaryResponse)
+def get_route_monitoring_summary(
+    mode: RoutingModeEnum = Query(RoutingModeEnum.TWO_OPT),
     service: RoutingService = Depends(get_routing_service),
-    _: dict = Depends(require_roles(*ROUTING_ROLES)),
+    _: dict = Depends(require_roles(*MONITORING_ROLES)),
 ):
-    return service.list_active_blockages()
-
-
-@router.post(
-    "/blockages",
-    response_model=RoadBlockageResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-def create_road_blockage(
-    payload: RoadBlockageCreate,
-    service: RoutingService = Depends(get_routing_service),
-    _: dict = Depends(require_roles(*ROUTING_ROLES)),
-):
-    return service.create_blockage(payload)
-
-
-@router.delete("/blockages/{blockage_id}")
-def delete_road_blockage(
-    blockage_id: int,
-    service: RoutingService = Depends(get_routing_service),
-    _: dict = Depends(require_roles(*ROUTING_ROLES)),
-):
-    deactivated = service.deactivate_blockage(blockage_id)
-    if deactivated is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Bloqueo vial no encontrado o ya desactivado",
-        )
-    return {"status": "deactivated", "id": blockage_id}
+    return service.get_monitoring_summary(mode)

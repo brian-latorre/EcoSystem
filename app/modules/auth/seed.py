@@ -61,6 +61,20 @@ DEMO_USERS = [
         "zone_sector": "Municipalidad",
         "eco_points": 0,
     },
+    {
+        "full_name": "Ana Torres",
+        "email": "coordinador@rimac.pe",
+        "role": UserRole.COORDINADOR,
+        "zone_sector": "Rímac Centro",
+        "eco_points": 0,
+    },
+    {
+        "full_name": "Diego Paredes",
+        "email": "supervisor@rimac.pe",
+        "role": UserRole.SUPERVISOR,
+        "zone_sector": "Rímac Centro",
+        "eco_points": 0,
+    },
 ]
 
 

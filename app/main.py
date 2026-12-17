@@ -26,7 +26,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-MODULES = ["auth", "containers", "routing", "drop_and_go", "governance", "waste_reports", "plant", "feedback"]
+MODULES = [
+    "auth",
+    "containers",
+    "routing",
+    "drop_and_go",
+    "governance",
+    "waste_reports",
+    "plant",
+    "rewards",
+]
 
 def _ensure_sqlite_spatial_tables() -> None:
     with engine.begin() as conn:
@@ -99,16 +108,6 @@ def on_startup():
                 )
         except Exception as exc:
             logger.warning("No se pudo ejecutar migración 002 (report_threshold): %s", exc)
-        try:
-            with engine.begin() as conn:
-                conn.execute(
-                    text(
-                        "CREATE INDEX IF NOT EXISTS ix_road_blockages_is_active "
-                        "ON road_blockages (is_active);"
-                    )
-                )
-        except Exception as exc:
-            logger.warning("No se pudo ejecutar migración 003 (road_blockages index): %s", exc)
     else:
         _ensure_sqlite_spatial_tables()
         spatial_tables = {"containers", "district_boundaries", "abandoned_waste_reports"}
@@ -121,10 +120,12 @@ def on_startup():
             from app.modules.auth.seed import run_seed as seed_auth
             from app.modules.containers.seed import run_seed as seed_containers
             from app.modules.governance.seed import run_seed as seed_governance
+            from app.modules.rewards.seed import run_seed as seed_rewards
 
             seed_auth()
             seed_containers()
             seed_governance()
+            seed_rewards()
         except Exception as exc:
             logger.error("Error ejecutando seeds de demostración: %s", exc)
     else:

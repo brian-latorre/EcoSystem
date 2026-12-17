@@ -1,7 +1,6 @@
-from datetime import datetime
 from enum import Enum
 from typing import List
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 
 class RoutingModeEnum(str, Enum):
@@ -38,31 +37,23 @@ class RoutePlanResponse(BaseModel):
     routing_source: str = Field(
         default="haversine_geodesic", description="Motor de cálculo empleado"
     )
-    active_blockages_count: int = Field(
-        default=0, ge=0, description="Cantidad de bloqueos viales activos considerados"
-    )
-    avoided_blockages: List[str] = Field(
-        default_factory=list, description="Etiquetas de bloqueos viales evadidos con desvío"
-    )
     savings_vs_baseline_km: float = Field(
         default=0.0, ge=0.0, description="Ahorro en km frente a línea base Nearest Neighbor"
     )
 
 
-class RoadBlockageCreate(BaseModel):
-    label: str = Field(..., min_length=2, max_length=160, description="Motivo o ubicación del bloqueo")
-    latitude: float = Field(..., ge=-90.0, le=90.0, description="Latitud WGS84 del bloqueo")
-    longitude: float = Field(..., ge=-180.0, le=180.0, description="Longitud WGS84 del bloqueo")
-    radius_m: float = Field(default=80.0, ge=20.0, le=400.0, description="Radio de exclusión en metros")
+class RouteMonitoringContainersCount(BaseModel):
+    total: int = 0
+    disponibles: int = 0
+    llenos: int = 0
+    inactivos: int = 0
 
 
-class RoadBlockageResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    label: str
-    latitude: float
-    longitude: float
-    radius_m: float
-    is_active: bool
-    created_at: datetime
+class RouteMonitoringSummaryResponse(BaseModel):
+    ordered_stops: List[RouteStopResponse] = Field(default_factory=list)
+    total_stops: int = 0
+    total_distance_km: float = 0.0
+    estimated_total_minutes: float = 0.0
+    route_geometry: List[List[float]] = Field(default_factory=list)
+    return_geometry: List[List[float]] = Field(default_factory=list)
+    containers_status: RouteMonitoringContainersCount

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>EcoSystem - Ruta Óptima del Conductor (TSP)</title>
+  <title>EcoSystem - Mi Ruta de Hoy</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="assets/eco-shell.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -11,9 +11,6 @@
   <style>
     .leaflet-container {
       z-index: 1;
-    }
-    .leaflet-container.picking-blockage {
-      cursor: crosshair;
     }
     .stop-pin {
       display: flex;
@@ -27,216 +24,177 @@
       font-weight: 700;
       font-size: 12px;
       border: 2px solid #ffffff;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.3);
     }
-    .depot-pin {
+    .stop-pin.is-next {
+      width: 34px;
+      height: 34px;
+      font-size: 13px;
+      background-color: #047857;
+      box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.25), 0 3px 8px rgba(15, 23, 42, 0.35);
+    }
+    .truck-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      background-color: #2563eb;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.22), 0 2px 8px rgba(15, 23, 42, 0.35);
+    }
+    .garage-pin {
       display: flex;
       align-items: center;
       justify-content: center;
       width: 32px;
       height: 32px;
-      border-radius: 10px;
+      border-radius: 8px;
       background-color: #0f172a;
       color: #ffffff;
       border: 2px solid #ffffff;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.4);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen p-4 md:p-6">
-  <main class="max-w-6xl mx-auto space-y-5">
-    <header class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-      <div>
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-bold tracking-wider text-emerald-700 uppercase bg-emerald-50 px-2.5 py-0.5 rounded-full">
-            Logística de Recolección
-          </span>
-          <span id="driverBadge" class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
-            Conductor en Turno
-          </span>
-          <span id="sourceBadge" class="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">
-            Fuente: —
+<body class="bg-[#F1F5F9] text-[#0F172A] min-h-screen antialiased">
+  <main class="max-w-7xl mx-auto space-y-4">
+    <header class="bg-white rounded-xl border border-[#E2E8F0] px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">Mi Ruta de Hoy</h1>
+          <span id="loadingIndicator" class="hidden inline-flex items-center gap-1.5 text-xs font-medium text-[#047857] bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 rounded-full">
+            Actualizando ruta...
           </span>
         </div>
-        <h1 class="text-2xl font-extrabold text-slate-900 mt-1">Hoja de Ruta Diaria — Rímac</h1>
-        <p id="summary" class="text-xs text-slate-500 mt-0.5">Calculando circuito de recolección...</p>
+        <p id="routeStatus" class="text-xs sm:text-sm text-[#475569] mt-0.5">Saliendo desde Cochera Municipal</p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2.5">
-        <select id="modeSelect" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-          <option value="haversine">Línea base geodésica (Haversine)</option>
-          <option value="road" selected>Red vial urbana (Calles reales)</option>
-          <option value="two_opt">Optimizada sin cruces (2-Opt vial)</option>
-        </select>
-        <button id="refreshRouteBtn" type="button" class="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button id="resetShiftBtn" type="button" class="hidden inline-flex items-center gap-1.5 bg-white hover:bg-[#F8FAFC] text-[#475569] hover:text-[#0F172A] border border-[#CBD5E1] px-3 py-2 rounded-lg text-xs font-medium transition">
+          Reiniciar turno
+        </button>
+        <button id="refreshRouteBtn" type="button" class="inline-flex items-center gap-1.5 bg-[#047857] hover:bg-[#065F46] text-white px-4 py-2 rounded-lg text-xs font-semibold transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
-          Recalcular
+          Actualizar
         </button>
       </div>
     </header>
 
-    <section class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-        <p class="text-xs font-semibold text-slate-500 uppercase">Paradas Pendientes</p>
-        <p id="kpiStops" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+    <section class="bg-white rounded-xl border border-[#E2E8F0] grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0]">
+      <div class="px-4 py-3 flex items-center justify-between sm:block">
+        <p class="text-xs font-medium text-[#475569]">Paradas restantes</p>
+        <p id="kpiStops" class="text-lg sm:text-xl font-bold text-[#0F172A] sm:mt-0.5">0</p>
       </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-        <p class="text-xs font-semibold text-slate-500 uppercase">Distancia Circuito</p>
-        <p id="kpiDistance" class="text-2xl font-extrabold text-emerald-600 mt-1">0.0 km</p>
-        <p id="kpiSavings" class="text-[11px] font-semibold text-indigo-600 mt-0.5 hidden"></p>
+      <div class="px-4 py-3 flex items-center justify-between sm:block">
+        <p class="text-xs font-medium text-[#475569]">Distancia total</p>
+        <p id="kpiDistance" class="text-lg sm:text-xl font-bold text-[#059669] sm:mt-0.5">0.0 km</p>
       </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-        <p class="text-xs font-semibold text-slate-500 uppercase">Tiempo Estimado</p>
-        <p id="kpiMinutes" class="text-2xl font-extrabold text-blue-600 mt-1">0 min</p>
+      <div class="px-4 py-3 flex items-center justify-between sm:block">
+        <p class="text-xs font-medium text-[#475569]">Tiempo estimado</p>
+        <p id="kpiMinutes" class="text-lg sm:text-xl font-bold text-[#0F172A] sm:mt-0.5">0 min</p>
       </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-        <p class="text-xs font-semibold text-slate-500 uppercase">Desvíos Aplicados</p>
-        <p id="kpiAvoided" class="text-2xl font-extrabold text-rose-600 mt-1">0</p>
-        <p id="kpiAvoidedText" class="text-[11px] text-slate-500 truncate mt-0.5">Sin bloqueos en ruta</p>
-      </div>
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-        <p class="text-xs font-semibold text-slate-500 uppercase">Vaciados en Turno</p>
-        <p id="kpiEmptied" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+      <div class="px-4 py-3 flex items-center justify-between sm:block">
+        <p class="text-xs font-medium text-[#475569]">Completadas hoy</p>
+        <p id="kpiEmptied" class="text-lg sm:text-xl font-bold text-[#0F172A] sm:mt-0.5">0</p>
       </div>
     </section>
 
-    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div>
-        <h2 class="text-sm font-bold text-slate-900">Notificar llegada al sector</h2>
-        <p class="text-xs text-slate-500">Emite alertas automáticas a vecinos con bolsas Drop &amp; Go registradas en el sector.</p>
+    <div id="toastBanner" class="hidden rounded-lg px-4 py-2.5 text-sm font-medium"></div>
+
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+      <div class="lg:col-span-2 bg-white rounded-xl border border-[#E2E8F0] p-3 flex flex-col gap-2.5">
+        <div id="map" class="h-[560px] lg:h-[620px] w-full rounded-lg"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[#475569]">
+          <div class="flex flex-wrap items-center gap-4">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-[#2563eb] border border-white ring-1 ring-[#2563eb]/40 inline-block"></span>
+              Tu ubicación
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-4 h-1 bg-[#059669] rounded inline-block"></span>
+              Próximas paradas
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-4 h-0.5 border-t-2 border-dashed border-[#64748b] inline-block"></span>
+              Cochera (retorno)
+            </span>
+          </div>
+        </div>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <select id="sectorSelect" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700">
+
+      <aside class="bg-white rounded-xl border border-[#E2E8F0] p-4 flex flex-col h-[560px] lg:h-[668px]">
+        <div class="flex items-center justify-between border-b border-[#E2E8F0] pb-3 mb-3">
+          <h2 class="text-sm font-bold text-[#0F172A]">Próximas paradas</h2>
+          <span id="stopsCountLabel" class="text-xs font-medium text-[#475569]">0 pendientes</span>
+        </div>
+        <ol id="stopsList" class="space-y-2.5 overflow-y-auto flex-1 pr-1"></ol>
+      </aside>
+    </section>
+
+    <section class="bg-white rounded-xl border border-[#E2E8F0] p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <h2 class="text-sm font-bold text-[#0F172A]">Avisar llegada al sector</h2>
+        <p class="text-xs text-[#475569] mt-0.5">Envía un aviso a los vecinos del sector de tu parada actual para que saquen sus bolsas.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <select id="sectorSelect" class="min-w-[200px] bg-white border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs font-medium text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#047857]">
           <option value="Rímac Centro">Rímac Centro</option>
           <option value="Alameda de los Descalzos">Alameda de los Descalzos</option>
           <option value="Av. Alcázar">Av. Alcázar</option>
           <option value="Caquetá">Caquetá</option>
         </select>
-        <button id="announceBtn" type="button" class="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-          </svg>
-          Anunciar Llegada
+        <button id="announceBtn" type="button" class="inline-flex items-center gap-1.5 bg-[#047857] hover:bg-[#065F46] text-white px-4 py-2 rounded-lg text-xs font-semibold transition">
+          Avisar llegada
         </button>
       </div>
-    </section>
-
-    <div id="toastBanner" class="hidden rounded-xl p-3 text-sm font-medium"></div>
-
-    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-      <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2.5">
-        <div id="map" class="h-[460px] w-full rounded-xl"></div>
-        <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-500">
-          <div class="flex flex-wrap items-center gap-3">
-            <span class="inline-flex items-center gap-1.5"><span class="w-4 h-0.5 border-t-2 border-dashed border-blue-500 inline-block"></span>Haversine</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-4 h-1 bg-emerald-600 rounded inline-block"></span>Red vial</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-4 h-1 bg-slate-900 rounded inline-block"></span>2-Opt vial</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500/30 border border-rose-600 inline-block"></span>Calle bloqueada</span>
-          </div>
-          <span id="pickHint" class="hidden text-rose-600 font-semibold">Haz clic en cualquier calle del mapa para registrar el bloqueo</span>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col h-[504px]">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
-          <h2 class="text-sm font-bold text-slate-900">Secuencia de Paradas</h2>
-          <span id="algoBadge" class="text-[11px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full">Ruta</span>
-        </div>
-        <ol id="stopsList" class="space-y-2.5 overflow-y-auto flex-1 pr-1 text-sm"></ol>
-      </div>
-    </section>
-
-    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <div>
-          <h2 class="text-sm font-bold text-slate-900">Incidencias y Calles Bloqueadas</h2>
-          <p class="text-xs text-slate-500">Marca cierres de vía en el mapa para recalcular el desvío automático por calles alternas.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <input id="blockageLabelInput" type="text" placeholder="Motivo (ej. Obra en Av. Alcázar)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-700 w-52 focus:outline-none focus:ring-2 focus:ring-rose-500" />
-          <input id="blockageRadiusInput" type="number" min="20" max="400" step="10" value="80" title="Radio en metros" class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 w-20 focus:outline-none focus:ring-2 focus:ring-rose-500" />
-          <button id="toggleBlockagePickBtn" type="button" class="inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow-sm">
-            Marcar calle bloqueada en mapa
-          </button>
-        </div>
-      </div>
-      <ul id="blockagesList" class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-        <li class="text-slate-400">Sin bloqueos viales activos.</li>
-      </ul>
-    </section>
-
-    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
-        <h2 class="text-sm font-bold text-slate-900">Registro de actividad</h2>
-      </div>
-      <ul id="eventLog" class="space-y-1.5 text-xs text-slate-600 max-h-36 overflow-y-auto">
-        <li class="text-slate-400">Sin eventos emitidos en esta sesión.</li>
-      </ul>
     </section>
   </main>
 
   <script>
     const BASE_URL = window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
-    const DEPOT = [-12.0298, -77.0285];
-
-    const STRATEGY_STYLES = {
-      haversine: { color: "#3b82f6", weight: 4, dashArray: "6, 8", opacity: 0.9 },
-      road: { color: "#059669", weight: 5, opacity: 0.92 },
-      two_opt: { color: "#0f172a", weight: 5, opacity: 0.95 }
-    };
-
-    const SOURCE_LABELS = {
-      haversine_geodesic: "Geodésica (línea recta)",
-      osrm_street_network: "OSRM (calles reales OSM)",
-      ors_street_network: "OpenRouteService (calles reales)",
-      fallback_estimated: "Fallback estimado (sin conexión)"
-    };
+    const MUNICIPAL_GARAGE = [-12.0298, -77.0285];
 
     const map = L.map("map").setView([-12.033, -77.029], 14);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 19,
       attribution: "Tiles &copy; Esri"
     }).addTo(map);
-    const routeLayer = L.layerGroup().addTo(map);
-    const blockageLayer = L.layerGroup().addTo(map);
-    const markersByCode = new Map();
-    let emptiedCount = 0;
-    let pickingBlockage = false;
 
-    function renderDriverSession() {
-      const raw = localStorage.getItem("ecosystem_user");
-      if (!raw) return;
-      try {
-        const user = JSON.parse(raw);
-        document.getElementById("driverBadge").textContent = `${user.full_name} (${user.role})`;
-      } catch (e) {}
-    }
+    const routeLayer = L.layerGroup().addTo(map);
+    const markersByCode = new Map();
+
+    let emptiedCount = 0;
+    let currentTruckPosition = null;
+    let latestStopsByCode = new Map();
 
     function showToast(text, isError = false) {
       const el = document.getElementById("toastBanner");
       el.textContent = text;
       el.className = isError
-        ? "rounded-xl p-3 text-sm font-medium bg-rose-50 text-rose-700 border border-rose-200"
-        : "rounded-xl p-3 text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-200";
+        ? "rounded-lg px-4 py-2.5 text-sm font-medium bg-rose-50 text-rose-700 border border-rose-200"
+        : "rounded-lg px-4 py-2.5 text-sm font-medium bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]";
     }
 
-    function appendEventLog(text) {
-      const logEl = document.getElementById("eventLog");
-      if (logEl.children.length === 1 && logEl.children[0].classList.contains("text-slate-400")) {
-        logEl.innerHTML = "";
+    function setLoading(active) {
+      const el = document.getElementById("loadingIndicator");
+      el.classList.toggle("hidden", !active);
+    }
+
+    function updateShiftHeader() {
+      const statusEl = document.getElementById("routeStatus");
+      const resetBtn = document.getElementById("resetShiftBtn");
+      if (currentTruckPosition) {
+        statusEl.textContent = `En ruta desde ${currentTruckPosition.code}`;
+        resetBtn.classList.remove("hidden");
+      } else {
+        statusEl.textContent = "Saliendo desde Cochera Municipal";
+        resetBtn.classList.add("hidden");
       }
-      const time = new Date().toLocaleTimeString("es-PE", { hour12: false });
-      const li = document.createElement("li");
-      li.className = "flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100";
-      const timeSpan = document.createElement("span");
-      timeSpan.className = "font-mono text-[11px] font-semibold text-emerald-700";
-      timeSpan.textContent = time;
-      const msgSpan = document.createElement("span");
-      msgSpan.textContent = text;
-      li.append(timeSpan, msgSpan);
-      logEl.prepend(li);
     }
 
     function focusStop(code, lat, lon) {
@@ -260,145 +218,8 @@
       return headers;
     }
 
-    function setPickingMode(active) {
-      pickingBlockage = active;
-      const btn = document.getElementById("toggleBlockagePickBtn");
-      const hint = document.getElementById("pickHint");
-      const mapEl = document.getElementById("map");
-      if (active) {
-        btn.textContent = "Cancelar selección en mapa";
-        btn.className = "inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow-sm";
-        hint.classList.remove("hidden");
-        mapEl.classList.add("picking-blockage");
-      } else {
-        btn.textContent = "Marcar calle bloqueada en mapa";
-        btn.className = "inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow-sm";
-        hint.classList.add("hidden");
-        mapEl.classList.remove("picking-blockage");
-      }
-    }
-
-    async function loadBlockages() {
-      blockageLayer.clearLayers();
-      const listEl = document.getElementById("blockagesList");
-      try {
-        const res = await fetch(`${BASE_URL}/api/v1/routes/blockages`, {
-          headers: getAuthHeaders()
-        });
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.detail || `Error HTTP ${res.status}`);
-        }
-        const blockages = await res.json();
-        listEl.innerHTML = "";
-        if (!blockages.length) {
-          listEl.innerHTML = `<li class="text-slate-400">Sin bloqueos viales activos.</li>`;
-          return;
-        }
-        blockages.forEach((b) => {
-          const popupEl = document.createElement("div");
-          const popupTitle = document.createElement("strong");
-          popupTitle.textContent = "Calle bloqueada";
-          const popupLabel = document.createElement("p");
-          popupLabel.textContent = b.label;
-          const popupRadius = document.createElement("p");
-          popupRadius.textContent = `Radio: ${b.radius_m} m`;
-          popupEl.append(popupTitle, popupLabel, popupRadius);
-
-          L.circle([b.latitude, b.longitude], {
-            radius: b.radius_m,
-            color: "#e11d48",
-            fillColor: "#f43f5e",
-            fillOpacity: 0.25,
-            weight: 2
-          })
-            .addTo(blockageLayer)
-            .bindPopup(popupEl);
-
-          const li = document.createElement("li");
-          li.className = "flex items-center justify-between gap-2 bg-rose-50/70 border border-rose-200 rounded-xl px-3 py-2";
-
-          const infoDiv = document.createElement("div");
-          infoDiv.className = "min-w-0";
-          const labelP = document.createElement("p");
-          labelP.className = "font-bold text-rose-900 truncate";
-          labelP.textContent = b.label;
-          const metaP = document.createElement("p");
-          metaP.className = "text-[11px] text-rose-700";
-          metaP.textContent = `${Number(b.latitude).toFixed(5)}, ${Number(b.longitude).toFixed(5)} · Radio ${b.radius_m} m`;
-          infoDiv.append(labelP, metaP);
-
-          const removeBtn = document.createElement("button");
-          removeBtn.type = "button";
-          removeBtn.className = "remove-blockage-btn shrink-0 bg-white hover:bg-rose-100 text-rose-700 border border-rose-300 px-2.5 py-1 rounded-lg font-semibold transition";
-          removeBtn.textContent = "Quitar";
-          removeBtn.addEventListener("click", () => removeBlockage(b.id, b.label));
-
-          li.append(infoDiv, removeBtn);
-          listEl.appendChild(li);
-        });
-      } catch (err) {
-        showToast(`No se pudieron cargar bloqueos viales: ${err.message}`, true);
-      }
-    }
-
-    async function createBlockageAt(lat, lng) {
-      const labelInput = document.getElementById("blockageLabelInput");
-      const radiusInput = document.getElementById("blockageRadiusInput");
-      let label = (labelInput.value || "").trim();
-      if (!label) {
-        label = window.prompt("Motivo del cierre vial:", "Obra / cierre de vía en Rímac") || "";
-        label = label.trim();
-      }
-      if (!label) {
-        setPickingMode(false);
-        return;
-      }
-      const radiusM = Math.min(400, Math.max(20, Number(radiusInput.value) || 80));
-      try {
-        const res = await fetch(`${BASE_URL}/api/v1/routes/blockages`, {
-          method: "POST",
-          headers: getAuthHeaders(true),
-          body: JSON.stringify({
-            label,
-            latitude: Number(lat.toFixed(6)),
-            longitude: Number(lng.toFixed(6)),
-            radius_m: radiusM
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || `Error HTTP ${res.status}`);
-        labelInput.value = "";
-        setPickingMode(false);
-        showToast(`Bloqueo "${data.label}" registrado. Recalculando ruta con desvío...`);
-        appendEventLog(`Calle bloqueada registrada: ${data.label} (${data.radius_m} m).`);
-        await loadBlockages();
-        await loadRoute(document.getElementById("modeSelect").value);
-      } catch (err) {
-        showToast(`Error al registrar bloqueo: ${err.message}`, true);
-      }
-    }
-
-    async function removeBlockage(id, label) {
-      try {
-        const res = await fetch(`${BASE_URL}/api/v1/routes/blockages/${id}`, {
-          method: "DELETE",
-          headers: getAuthHeaders()
-        });
-        if (!res.ok) {
-          const data = await res.json();
-          throw new Error(data.detail || `Error HTTP ${res.status}`);
-        }
-        showToast(`Bloqueo "${label}" eliminado. Ruta recalculada.`);
-        appendEventLog(`Bloqueo vial retirado: ${label}.`);
-        await loadBlockages();
-        await loadRoute(document.getElementById("modeSelect").value);
-      } catch (err) {
-        showToast(`Error al retirar bloqueo: ${err.message}`, true);
-      }
-    }
-
     async function markEmptied(code) {
+      const stopInfo = latestStopsByCode.get(code);
       try {
         const res = await fetch(`${BASE_URL}/api/v1/drop-and-go/containers/${encodeURIComponent(code)}/empty`, {
           method: "POST",
@@ -406,15 +227,22 @@
         });
         const data = await res.json();
         if (!res.ok) {
-          throw new Error(data.detail || `Error HTTP ${res.status}`);
+          throw new Error(data.detail || `Error ${res.status}`);
         }
         emptiedCount += 1;
         document.getElementById("kpiEmptied").textContent = emptiedCount;
-        showToast(data.message || `Contenedor ${code} marcado como vaciado.`);
-        appendEventLog(`Contenedor ${code} vaciado y solicitudes Drop & Go actualizadas.`);
-        await loadRoute(document.getElementById("modeSelect").value);
+        if (stopInfo) {
+          currentTruckPosition = {
+            latitude: stopInfo.latitude,
+            longitude: stopInfo.longitude,
+            code: stopInfo.container_code
+          };
+          updateShiftHeader();
+        }
+        showToast(data.message || `Contenedor ${code} vaciado.`);
+        await loadRoute();
       } catch (err) {
-        showToast(`No se pudo vaciar ${code}: ${err.message}`, true);
+        showToast(`No se pudo marcar el vaciado de ${code}: ${err.message}`, true);
       }
     }
 
@@ -427,12 +255,11 @@
         });
         const data = await res.json();
         if (!res.ok) {
-          throw new Error(data.detail || `Error HTTP ${res.status}`);
+          throw new Error(data.detail || `Error ${res.status}`);
         }
-        showToast(data.message || `Alerta enviada al sector ${sector}.`);
-        appendEventLog(`Aviso enviado a vecinos del sector ${sector}.`);
+        showToast(data.message || `Aviso enviado al sector ${sector}.`);
       } catch (err) {
-        showToast(`Error al anunciar llegada: ${err.message}`, true);
+        showToast(`No se pudo avisar al sector: ${err.message}`, true);
       }
     }
 
@@ -441,98 +268,178 @@
       wrap.className = "space-y-1.5 text-xs";
 
       const title = document.createElement("p");
-      title.className = "font-bold text-slate-900";
+      title.className = "font-bold text-[#0F172A]";
       title.textContent = `Parada #${stop.sequence_order}: ${stop.container_code}`;
 
       const addr = document.createElement("p");
-      addr.className = "text-slate-600";
+      addr.className = "text-[#475569]";
       addr.textContent = stop.address;
 
       const meta = document.createElement("p");
-      meta.className = "text-slate-500";
-      meta.textContent = `Tramo: +${stop.leg_distance_km} km · ETA: ${stop.estimated_arrival_min} min`;
+      meta.className = "text-[#64748B]";
+      meta.textContent = `${stop.leg_distance_km} km · ${stop.estimated_arrival_min} min`;
 
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.textContent = "Marcar Vaciado";
-      btn.className = "w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-1.5 px-2.5 rounded-lg mt-1";
+      btn.textContent = "Marcar vaciado";
+      btn.className = "w-full bg-[#059669] hover:bg-[#047857] text-white font-semibold py-1.5 px-2.5 rounded-lg mt-1";
       btn.addEventListener("click", () => markEmptied(stop.container_code));
 
       wrap.append(title, addr, meta, btn);
       return wrap;
     }
 
-    async function loadRoute(mode = "road") {
+    function buildStopCard(stop, isFirst) {
+      const card = document.createElement("li");
+      card.className = isFirst
+        ? "p-3.5 bg-[#ECFDF5]/70 rounded-xl border-2 border-[#059669] space-y-2.5"
+        : "p-3 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] space-y-2";
+
+      const topRow = document.createElement("div");
+      topRow.className = "flex items-start justify-between gap-2";
+
+      const infoWrap = document.createElement("div");
+      infoWrap.className = "min-w-0";
+
+      const badges = document.createElement("div");
+      badges.className = "flex flex-wrap items-center gap-1.5";
+
+      const orderBadge = document.createElement("span");
+      orderBadge.className = isFirst
+        ? "inline-block text-[11px] font-bold bg-[#059669] text-white px-2 py-0.5 rounded-full"
+        : "inline-block text-[11px] font-bold bg-emerald-100 text-[#065F46] px-2 py-0.5 rounded-full";
+      orderBadge.textContent = `#${stop.sequence_order}`;
+
+      const codeSpan = document.createElement("span");
+      codeSpan.className = "text-xs font-bold text-[#0F172A]";
+      codeSpan.textContent = stop.container_code;
+
+      badges.append(orderBadge, codeSpan);
+
+      if (isFirst) {
+        const nextTag = document.createElement("span");
+        nextTag.className = "text-[11px] font-semibold text-[#047857]";
+        nextTag.textContent = "Siguiente parada";
+        badges.appendChild(nextTag);
+      }
+
+      const addrP = document.createElement("p");
+      addrP.className = isFirst ? "text-xs font-medium text-[#0F172A] mt-1.5" : "text-xs text-[#475569] mt-1";
+      addrP.textContent = stop.address;
+
+      infoWrap.append(badges, addrP);
+
+      const metricsWrap = document.createElement("div");
+      metricsWrap.className = "text-right shrink-0";
+      const distP = document.createElement("p");
+      distP.className = "text-xs font-semibold text-[#0F172A]";
+      distP.textContent = `${stop.leg_distance_km} km`;
+      const timeP = document.createElement("p");
+      timeP.className = "text-[11px] text-[#64748B]";
+      timeP.textContent = `${stop.estimated_arrival_min} min`;
+      metricsWrap.append(distP, timeP);
+
+      topRow.append(infoWrap, metricsWrap);
+
+      const actionsRow = document.createElement("div");
+      actionsRow.className = isFirst ? "flex items-center gap-2 pt-0.5" : "grid grid-cols-2 gap-2 pt-0.5";
+
+      const locateBtn = document.createElement("button");
+      locateBtn.type = "button";
+      locateBtn.className = isFirst
+        ? "bg-white hover:bg-slate-100 border border-[#CBD5E1] text-[#0F172A] px-3 py-2 rounded-lg text-xs font-medium transition"
+        : "bg-white hover:bg-slate-100 border border-[#CBD5E1] text-[#475569] py-1.5 rounded-lg text-xs font-medium transition";
+      locateBtn.textContent = "Ver en mapa";
+      locateBtn.addEventListener("click", () => focusStop(stop.container_code, stop.latitude, stop.longitude));
+
+      const emptyBtn = document.createElement("button");
+      emptyBtn.type = "button";
+      emptyBtn.className = isFirst
+        ? "flex-1 bg-[#059669] hover:bg-[#047857] text-white py-2 px-3 rounded-lg text-xs font-bold transition shadow-sm"
+        : "bg-[#059669] hover:bg-[#047857] text-white py-1.5 rounded-lg text-xs font-semibold transition";
+      emptyBtn.textContent = "Marcar vaciado";
+      emptyBtn.addEventListener("click", () => markEmptied(stop.container_code));
+
+      actionsRow.append(locateBtn, emptyBtn);
+      card.append(topRow, actionsRow);
+      return card;
+    }
+
+    async function loadRoute() {
+      setLoading(true);
       routeLayer.clearLayers();
       markersByCode.clear();
+      latestStopsByCode.clear();
 
       try {
-        const res = await fetch(`${BASE_URL}/api/v1/routes/optimal-daily?mode=${encodeURIComponent(mode)}`, {
+        const params = new URLSearchParams({ mode: "two_opt" });
+        if (currentTruckPosition) {
+          params.set("origin_lat", String(currentTruckPosition.latitude));
+          params.set("origin_lon", String(currentTruckPosition.longitude));
+        }
+        const res = await fetch(`${BASE_URL}/api/v1/routes/optimal-daily?${params.toString()}`, {
           headers: getAuthHeaders()
         });
         const data = await res.json();
         if (!res.ok) {
-          throw new Error(data.detail || `Error HTTP ${res.status}`);
+          throw new Error(data.detail || `Error ${res.status}`);
         }
 
-        const modeLabels = {
-          haversine: "Línea base geodésica",
-          road: "Red vial urbana",
-          two_opt: "Optimizada sin cruces (2-Opt)"
-        };
-        const sourceText = SOURCE_LABELS[data.routing_source] || data.routing_source || "Estándar";
-        document.getElementById("sourceBadge").textContent = `Fuente: ${sourceText}`;
-        document.getElementById("summary").innerText =
-          `${modeLabels[mode] || "Ruta activa"} · Salida: Cochera Municipal del Rímac · Bloqueos activos: ${data.active_blockages_count || 0}`;
         document.getElementById("kpiStops").textContent = data.total_stops;
         document.getElementById("kpiDistance").textContent = `${data.total_distance_km} km`;
         document.getElementById("kpiMinutes").textContent = `${data.estimated_total_minutes} min`;
-        document.getElementById("algoBadge").textContent = modeLabels[mode] || "Activa";
+        document.getElementById("stopsCountLabel").textContent = `${data.total_stops} pendientes`;
 
-        const savingsEl = document.getElementById("kpiSavings");
-        if (data.savings_vs_baseline_km && data.savings_vs_baseline_km > 0) {
-          savingsEl.textContent = `Ahorro: -${data.savings_vs_baseline_km} km vs base`;
-          savingsEl.classList.remove("hidden");
-        } else {
-          savingsEl.classList.add("hidden");
-        }
-
-        const avoided = data.avoided_blockages || [];
-        document.getElementById("kpiAvoided").textContent = avoided.length;
-        document.getElementById("kpiAvoidedText").textContent = avoided.length
-          ? avoided.join(", ")
-          : (data.active_blockages_count ? "Ninguno intercepta la ruta" : "Sin bloqueos en ruta");
-
-        const depotIcon = L.divIcon({
+        const garageIcon = L.divIcon({
           className: "",
-          html: `<div class="depot-pin"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg></div>`,
+          html: `<div class="garage-pin"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg></div>`,
           iconSize: [32, 32],
           iconAnchor: [16, 16]
         });
-        L.marker(DEPOT, { icon: depotIcon }).addTo(routeLayer).bindPopup("<b>Cochera Municipal del Rímac</b><br>Punto de partida (DEPOT)");
+        L.marker(MUNICIPAL_GARAGE, { icon: garageIcon })
+          .addTo(routeLayer)
+          .bindPopup("<b>Cochera Municipal del Rímac</b><br>Punto de retorno");
+
+        if (currentTruckPosition) {
+          const truckIcon = L.divIcon({
+            className: "",
+            html: `<div class="truck-pin"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/></svg></div>`,
+            iconSize: [34, 34],
+            iconAnchor: [17, 17]
+          });
+          L.marker([currentTruckPosition.latitude, currentTruckPosition.longitude], { icon: truckIcon })
+            .addTo(routeLayer)
+            .bindPopup(`<b>Tu ubicación actual</b><br>Último punto: ${currentTruckPosition.code}`);
+        }
 
         const listEl = document.getElementById("stopsList");
         listEl.innerHTML = "";
 
         if (!data.ordered_stops.length) {
           listEl.innerHTML = `
-            <li class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-center space-y-2">
+            <li class="p-4 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-center space-y-1.5">
               <p class="font-bold text-sm">Ruta del día completada</p>
-              <p class="text-xs">No hay contenedores en estado LLENO pendientes de recolección.</p>
+              <p class="text-xs">No quedan contenedores llenos pendientes de vaciado.</p>
             </li>`;
-          map.setView(DEPOT, 14);
+          map.setView(currentTruckPosition ? [currentTruckPosition.latitude, currentTruckPosition.longitude] : MUNICIPAL_GARAGE, 14);
           return;
         }
 
-        const fallbackCoords = [DEPOT];
-        data.ordered_stops.forEach((stop) => {
+        const originPoint = currentTruckPosition
+          ? [currentTruckPosition.latitude, currentTruckPosition.longitude]
+          : MUNICIPAL_GARAGE;
+        const fallbackCoords = [originPoint];
+
+        data.ordered_stops.forEach((stop, index) => {
+          latestStopsByCode.set(stop.container_code, stop);
           fallbackCoords.push([stop.latitude, stop.longitude]);
 
+          const isFirst = index === 0;
           const pinIcon = L.divIcon({
             className: "",
-            html: `<div class="stop-pin">${stop.sequence_order}</div>`,
-            iconSize: [28, 28],
-            iconAnchor: [14, 14]
+            html: `<div class="stop-pin ${isFirst ? "is-next" : ""}">${stop.sequence_order}</div>`,
+            iconSize: isFirst ? [34, 34] : [28, 28],
+            iconAnchor: isFirst ? [17, 17] : [14, 14]
           });
 
           const marker = L.marker([stop.latitude, stop.longitude], { icon: pinIcon })
@@ -540,72 +447,38 @@
             .bindPopup(createPopupContent(stop));
           markersByCode.set(stop.container_code, marker);
 
-          const card = document.createElement("li");
-          card.className = "p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2";
-          card.innerHTML = `
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <span class="inline-block text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">#${stop.sequence_order}</span>
-                <span class="font-bold text-slate-900 ml-1">${stop.container_code}</span>
-                <p class="text-xs text-slate-500 mt-1">${stop.address}</p>
-              </div>
-              <div class="text-right shrink-0">
-                <p class="text-xs font-semibold text-slate-700">+${stop.leg_distance_km} km</p>
-                <p class="text-[11px] text-slate-400">${stop.estimated_arrival_min} min</p>
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-2 pt-1">
-              <button type="button" class="locate-btn bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 py-1.5 rounded-lg text-xs font-semibold transition">
-                Ubicar en mapa
-              </button>
-              <button type="button" class="empty-btn bg-emerald-600 hover:bg-emerald-700 text-white py-1.5 rounded-lg text-xs font-semibold transition">
-                Marcar Vaciado
-              </button>
-            </div>`;
-
-          card.querySelector(".locate-btn").addEventListener("click", () => {
-            focusStop(stop.container_code, stop.latitude, stop.longitude);
-          });
-          card.querySelector(".empty-btn").addEventListener("click", () => {
-            markEmptied(stop.container_code);
-          });
-          listEl.appendChild(card);
+          listEl.appendChild(buildStopCard(stop, isFirst));
         });
 
         const mainGeometry = (data.route_geometry && data.route_geometry.length >= 2)
           ? data.route_geometry
           : fallbackCoords;
-        const style = STRATEGY_STYLES[mode] || STRATEGY_STYLES.road;
-        L.polyline(mainGeometry, style).addTo(routeLayer);
+        L.polyline(mainGeometry, { color: "#059669", weight: 5, opacity: 0.92 }).addTo(routeLayer);
 
         const returnGeometry = (data.return_geometry && data.return_geometry.length >= 2)
           ? data.return_geometry
-          : [fallbackCoords[fallbackCoords.length - 1], DEPOT];
-        L.polyline(returnGeometry, { color: "#64748b", weight: 2.5, dashArray: "6, 8", opacity: 0.7 }).addTo(routeLayer);
+          : [fallbackCoords[fallbackCoords.length - 1], MUNICIPAL_GARAGE];
+        L.polyline(returnGeometry, { color: "#64748b", weight: 2.5, dashArray: "6, 8", opacity: 0.75 }).addTo(routeLayer);
 
         map.fitBounds(mainGeometry, { padding: [36, 36], maxZoom: 15 });
       } catch (err) {
-        showToast(`Error al cargar la ruta TSP: ${err.message}`, true);
+        showToast(`No se pudo cargar la ruta: ${err.message}`, true);
+      } finally {
+        setLoading(false);
       }
     }
 
-    map.on("click", (e) => {
-      if (!pickingBlockage) return;
-      createBlockageAt(e.latlng.lat, e.latlng.lng);
-    });
-
-    document.getElementById("modeSelect").addEventListener("change", (e) => loadRoute(e.target.value));
-    document.getElementById("refreshRouteBtn").addEventListener("click", () => {
-      loadRoute(document.getElementById("modeSelect").value);
+    document.getElementById("refreshRouteBtn").addEventListener("click", loadRoute);
+    document.getElementById("resetShiftBtn").addEventListener("click", () => {
+      currentTruckPosition = null;
+      updateShiftHeader();
+      showToast("Turno reiniciado desde Cochera Municipal.");
+      loadRoute();
     });
     document.getElementById("announceBtn").addEventListener("click", announceSector);
-    document.getElementById("toggleBlockagePickBtn").addEventListener("click", () => {
-      setPickingMode(!pickingBlockage);
-    });
 
-    renderDriverSession();
-    loadBlockages();
-    loadRoute(document.getElementById("modeSelect").value);
+    updateShiftHeader();
+    loadRoute();
   </script>
   <script src="assets/eco-shell.js"></script>
 </body>

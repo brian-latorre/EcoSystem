@@ -14,7 +14,7 @@ from app.modules.containers.schemas import ContainerCreate
 from app.modules.drop_and_go.models import CitizenAlertNotification, DropAndGoRequest
 from app.modules.governance.models import MaterialPointMultiplier, SystemParameterPolicy
 from app.modules.plant.models import PlantProcessingRecord
-from app.modules.routing.models import RoadBlockage
+from app.modules.rewards.models import WalletTransaction
 from app.modules.routing.repository import RoutingContainerRepository
 
 
@@ -67,7 +67,7 @@ def _setup_sqlite_app():
         SystemParameterPolicy.__table__,
         MaterialPointMultiplier.__table__,
         PlantProcessingRecord.__table__,
-        RoadBlockage.__table__,
+        WalletTransaction.__table__,
     ):
         table.create(bind=engine)
 
@@ -238,10 +238,10 @@ def test_regression_routing_repo_logs_warning_on_db_error(caplog):
     with SessionLocal() as db:
         repo = RoutingContainerRepository(db)
         with caplog.at_level(logging.WARNING, logger="ecosystem.routing"):
-            # road_blockages table does not exist in this bare memory DB
-            result = repo.list_active_blockages()
+            # containers table does not exist in this bare memory DB
+            result = repo.get_full_stops_or_fallback([])
         assert result == []
-        assert any("bloqueos viales" in rec.message for rec in caplog.records)
+        assert any("contenedores llenos" in rec.message for rec in caplog.records)
 
 
 def test_edge_cases_across_containers_routing_drop_and_go_plant_and_governance():
@@ -296,14 +296,23 @@ def test_edge_cases_across_containers_routing_drop_and_go_plant_and_governance()
         notifs = client.get("/api/v1/drop-and-go/notifications/2", headers=citizen_hdr).json()
         assert len(notifs) == 1
 
+        # 4. Plant rejects uncollected package (400) before driver empties container
+        early_proc = client.post(
+            f"/api/v1/plant/packages/{pkg_code}/process",
+            headers=operator_hdr,
+            json={
+                "verified_weight_kg": 2.0,
+                "verified_material": "PAPEL",
+                "is_contaminated": False,
+            },
+        )
+        assert early_proc.status_code == 400
+
         emptied = client.post(
             "/api/v1/drop-and-go/containers/CONT-EDGE-01/empty",
             headers=driver_hdr,
         )
         assert emptied.status_code == 200
-
-        # 4. Routing delete nonexistent blockage returns 404
-        assert client.delete("/api/v1/routes/blockages/999", headers=driver_hdr).status_code == 404
 
         # 5. Plant rejects 0 kg when not contaminated (422) and double processing (409)
         zero_wt = client.post(

@@ -1,277 +1,230 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>EcoSystem - Mapa Ciudadano</title>
-
+  <title>EcoSystem - Portal Ciudadano</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="assets/eco-shell.css">
-
-  <link
-    rel="stylesheet"
-    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-  >
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
   <style>
     #map {
       width: 100%;
-      height: 520px;
-      border-radius: 0.75rem;
+      height: 460px;
+      border-radius: 0.5rem;
     }
     .leaflet-container {
       z-index: 1;
     }
   </style>
 </head>
-
-<body class="bg-slate-50 text-slate-800 min-h-screen p-4 md:p-8">
-
-  <main class="max-w-6xl mx-auto space-y-6">
-
-    <header class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+<body class="bg-[#F1F5F9] text-[#0F172A] min-h-screen antialiased">
+  <main class="max-w-7xl mx-auto space-y-5">
+    <header class="bg-white rounded-xl border border-[#E2E8F0] px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-bold tracking-wider text-emerald-700 uppercase bg-emerald-50 px-2.5 py-0.5 rounded-full">
-            Gestión Ambiental Ciudadana
-          </span>
-        </div>
-        <h1 class="text-2xl font-extrabold text-slate-900 mt-1">Mapa de Contenedores del Rímac</h1>
-        <p class="text-xs text-slate-500 mt-0.5">Reporta contenedores llenos y registra tus bolsas Drop &amp; Go</p>
+        <h1 class="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">Mapa de Contenedores y Recompensas</h1>
+        <p class="text-xs sm:text-sm text-[#475569] mt-0.5">Consulta puntos de acopio, registra tus bolsas Drop &amp; Go y canjea tus puntos ecológicos.</p>
       </div>
-    </header>
-
-    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-
-      <div class="bg-white rounded-2xl shadow-sm p-5 border border-slate-100 text-center">
-        <p class="text-sm text-slate-500">Contenedores activos</p>
-        <p id="total" class="text-3xl font-extrabold text-slate-900">0</p>
-      </div>
-
-      <div class="bg-white rounded-2xl shadow-sm p-5 border border-slate-100 text-center">
-        <p class="text-sm text-slate-500">Disponibles</p>
-        <p id="available" class="text-3xl font-extrabold text-emerald-600">0</p>
-      </div>
-
-      <div class="bg-white rounded-2xl shadow-sm p-5 border border-slate-100 text-center">
-        <p class="text-sm text-slate-500">Llenos</p>
-        <p id="full" class="text-3xl font-extrabold text-rose-600">0</p>
-      </div>
-
-    </section>
-
-    <section class="bg-white rounded-2xl shadow-md border border-slate-100 p-5">
-
-      <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
-        <h2 class="text-lg font-bold text-slate-900">
-          Contenedores georreferenciados
-        </h2>
-
-        <button
-          id="refreshButton"
-          class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-sm font-semibold transition"
-        >
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <a href="#billetera" class="inline-flex items-center gap-1.5 bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#065F46] border border-[#A7F3D0] px-3.5 py-2 rounded-lg text-xs font-semibold transition">
+          Ver Billetera y Recompensas
+        </a>
+        <button id="refreshButton" type="button" class="inline-flex items-center gap-1.5 bg-[#047857] hover:bg-[#065F46] text-white px-4 py-2 rounded-lg text-xs font-semibold transition">
           Actualizar mapa
         </button>
       </div>
+    </header>
 
-      <div class="flex flex-wrap items-center gap-5 text-sm text-slate-600 mb-4">
-        <span class="inline-flex items-center gap-2">
-          <span class="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span>
-          Disponible
-        </span>
-        <span class="inline-flex items-center gap-2">
-          <span class="w-3 h-3 rounded-full bg-rose-600 inline-block"></span>
-          Lleno
-        </span>
-        <span class="text-slate-500">Contenedores inactivos ocultos</span>
+    <section class="bg-white rounded-xl border border-[#E2E8F0] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E2E8F0]">
+      <div class="px-4 py-3.5">
+        <p class="text-xs font-medium text-[#475569]">Contenedores activos</p>
+        <p id="total" class="text-2xl font-bold text-[#0F172A] mt-0.5">0</p>
       </div>
+      <div class="px-4 py-3.5">
+        <p class="text-xs font-medium text-[#475569]">Disponibles</p>
+        <p id="available" class="text-2xl font-bold text-[#047857] mt-0.5">0</p>
+      </div>
+      <div class="px-4 py-3.5">
+        <p class="text-xs font-medium text-[#475569]">Llenos</p>
+        <p id="full" class="text-2xl font-bold text-rose-600 mt-0.5">0</p>
+      </div>
+      <div class="px-4 py-3.5 bg-[#ECFDF5]/60">
+        <p class="text-xs font-medium text-[#065F46]">Mis puntos ecológicos</p>
+        <p id="kpiWalletPoints" class="text-2xl font-bold text-[#047857] mt-0.5">0 pts</p>
+      </div>
+    </section>
 
+    <section id="mapa" class="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <h2 class="text-base font-bold text-[#0F172A]">Puntos de acopio en el Rímac</h2>
+        <div class="flex flex-wrap items-center gap-4 text-xs text-[#475569]">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#059669] inline-block"></span>
+            Disponible
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span>
+            Lleno
+          </span>
+        </div>
+      </div>
       <div id="map"></div>
     </section>
 
-    <section class="bg-white rounded-2xl shadow-md border border-slate-100 p-6 space-y-4">
-
-      <h2 class="text-lg font-bold text-slate-900 border-b pb-3">
-        Reportar Contenedor Lleno
-      </h2>
-
-      <p class="text-sm text-slate-500">
-        Selecciona un contenedor disponible en el mapa y registra tu reporte.
-      </p>
-
-      <form id="reportForm" class="space-y-4">
-
-        <div>
-          <label for="containerId" class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1">
-            Contenedor seleccionado
-          </label>
-          <input
-            id="containerId"
-            type="text"
-            readonly
-            placeholder="Selecciona un marcador verde"
-            class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm"
-          >
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
+        <div class="border-b border-[#E2E8F0] pb-3">
+          <h2 class="text-base font-bold text-[#0F172A]">Reportar contenedor lleno</h2>
+          <p class="text-xs text-[#475569] mt-0.5">Selecciona un contenedor disponible en el mapa y registra tu aviso.</p>
         </div>
 
-        <div>
-          <label for="citizenId" class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1">
-            ID de ciudadano
-          </label>
-          <input
-            id="citizenId"
-            type="number"
-            min="1"
-            step="1"
-            required
-            placeholder="Ejemplo: 100"
-            class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          >
+        <form id="reportForm" class="space-y-3.5">
+          <input id="citizenId" type="hidden">
+          <div>
+            <label for="containerId" class="block text-xs font-semibold text-[#475569] mb-1">Contenedor seleccionado</label>
+            <input id="containerId" type="text" readonly placeholder="Selecciona un marcador verde en el mapa" class="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 py-2 text-sm text-[#0F172A]">
+          </div>
+          <button id="reportButton" type="submit" class="w-full bg-[#047857] hover:bg-[#065F46] disabled:opacity-50 text-white py-2.5 rounded-lg font-semibold text-sm transition">
+            Enviar reporte de llenado
+          </button>
+        </form>
+
+        <div id="statusMsg" role="status" aria-live="polite" class="hidden rounded-lg p-3 text-xs font-medium"></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
+        <div class="border-b border-[#E2E8F0] pb-3">
+          <h2 class="text-base font-bold text-[#0F172A]">Registrar bolsa Drop &amp; Go</h2>
+          <p class="text-xs text-[#475569] mt-0.5">Registra tu bolsa de reciclaje y obtén un código único de seguimiento.</p>
         </div>
 
-        <button
-          id="reportButton"
-          type="submit"
-          class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white py-3 rounded-xl font-bold text-sm shadow-sm transition"
-        >
-          Enviar reporte ciudadano
-        </button>
-      </form>
+        <form id="dropGoForm" class="space-y-3.5">
+          <div>
+            <label for="dropContainer" class="block text-xs font-semibold text-[#475569] mb-1">Contenedor seleccionado</label>
+            <input id="dropContainer" type="text" readonly placeholder="Selecciona un contenedor en el mapa" class="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 py-2 text-sm text-[#0F172A]">
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="materialType" class="block text-xs font-semibold text-[#475569] mb-1">Tipo de material</label>
+              <select id="materialType" required class="w-full bg-white border border-[#E2E8F0] rounded-lg px-3 py-2 text-sm text-[#0F172A]">
+                <option value="">Selecciona el material</option>
+                <option value="PLASTICO">Plástico</option>
+                <option value="PAPEL">Papel</option>
+                <option value="VIDRIO">Vidrio</option>
+                <option value="METAL">Metal</option>
+              </select>
+            </div>
+            <div>
+              <label for="weightRange" class="block text-xs font-semibold text-[#475569] mb-1">Peso estimado</label>
+              <select id="weightRange" required class="w-full bg-white border border-[#E2E8F0] rounded-lg px-3 py-2 text-sm text-[#0F172A]">
+                <option value="">Selecciona un rango</option>
+                <option value="0-5kg">0 a 5 kg</option>
+                <option value="5-10kg">5 a 10 kg</option>
+                <option value="10-20kg">10 a 20 kg</option>
+              </select>
+            </div>
+          </div>
+          <button id="dropGoButton" type="submit" class="w-full bg-[#047857] hover:bg-[#065F46] disabled:opacity-50 text-white py-2.5 rounded-lg font-semibold text-sm transition">
+            Registrar bolsa Drop &amp; Go
+          </button>
+        </form>
 
-      <div
-        id="statusMsg"
-        role="status"
-        aria-live="polite"
-        class="hidden rounded-xl p-3 text-sm font-medium"
-      ></div>
+        <div id="dropGoMessage" role="status" aria-live="polite" class="hidden rounded-lg p-3 text-xs font-medium"></div>
+
+        <div id="packageResult" class="hidden bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg p-4 text-center">
+          <p class="text-xs text-[#065F46] font-semibold">Código de seguimiento</p>
+          <p id="packageCode" class="text-xl font-bold text-[#0F172A] break-all mt-1 font-mono"></p>
+          <p class="text-xs text-[#475569] mt-1">Anota este código en tu bolsa antes de depositarla.</p>
+        </div>
+      </div>
     </section>
-    
-<section class="bg-white rounded-2xl shadow-md border
-  border-slate-100 p-6 space-y-4">
 
-  <div class="border-b pb-3">
-    <h2 class="text-lg font-bold text-slate-900">
-      Registrar Bolsa Drop & Go
-    </h2>
-    <p class="text-sm text-slate-500 mt-2">
-      Registra una bolsa de reciclaje y recibe
-      un código único de seguimiento.
-    </p>
-  </div>
+    <section id="billetera" class="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+        <div>
+          <h2 class="text-lg font-bold text-[#0F172A]">Billetera y Recompensas</h2>
+          <p class="text-xs text-[#475569] mt-0.5">Consulta tus puntos acumulados, revisa tus movimientos y canjea beneficios municipales.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <a href="#mapa" class="bg-white hover:bg-[#F8FAFC] text-[#047857] border border-[#A7F3D0] px-3 py-2 rounded-lg text-xs font-semibold transition">
+            ↑ Volver al mapa
+          </a>
+          <div class="bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg px-4 py-2 text-right">
+            <p class="text-[11px] font-medium text-[#065F46]">Saldo disponible</p>
+            <p id="walletBalance" class="text-lg font-bold text-[#047857]">0 puntos</p>
+          </div>
+          <button id="refreshWalletBtn" type="button" class="bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#CBD5E1] px-3 py-2 rounded-lg text-xs font-semibold transition">
+            Actualizar
+          </button>
+        </div>
+      </div>
 
-  <form id="dropGoForm" class="space-y-4">
+      <div id="walletToast" role="status" aria-live="polite" class="hidden rounded-lg p-3 text-xs font-medium"></div>
 
-    <div>
-      <label for="dropContainer"
-        class="block text-xs font-semibold text-slate-600 mb-1">
-        Contenedor seleccionado
-      </label>
-      <input id="dropContainer" type="text" readonly
-        placeholder="Selecciona un contenedor en el mapa"
-        class="w-full bg-slate-50 border border-slate-200
-        rounded-xl p-3 text-sm">
-    </div>
+      <div id="couponBanner" class="hidden bg-[#ECFDF5] border border-[#059669] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold text-[#065F46]">Canje realizado con éxito</p>
+          <p id="couponRewardName" class="text-sm font-bold text-[#0F172A] mt-0.5"></p>
+          <p class="text-xs text-[#475569] mt-0.5">Presenta este código en ventanilla municipal o comercio aliado.</p>
+        </div>
+        <div class="bg-white border border-[#A7F3D0] rounded-lg px-4 py-2 text-center shrink-0">
+          <p class="text-[11px] text-[#475569]">Código de cupón</p>
+          <p id="couponCodeValue" class="text-base font-bold font-mono text-[#047857]"></p>
+        </div>
+      </div>
 
-    <p class="text-xs text-slate-500">
-      Se utilizará el ID del ciudadano ingresado
-      en el formulario de reporte de contenedor.
-    </p>
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-[#0F172A]">Catálogo municipal de beneficios</h3>
+          <span id="catalogCountLabel" class="text-xs text-[#475569]">Cargando...</span>
+        </div>
+        <div id="rewardsCatalogList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+      </div>
 
-    <div>
-      <label for="materialType"
-        class="block text-xs font-semibold text-slate-600 mb-1">
-        Tipo de material
-      </label>
-      <select id="materialType" required
-        class="w-full border border-slate-200 rounded-xl p-3 text-sm">
-        <option value="">Selecciona el material</option>
-        <option value="PLASTICO">Plástico</option>
-        <option value="PAPEL">Papel</option>
-        <option value="VIDRIO">Vidrio</option>
-        <option value="METAL">Metal</option>
-      </select>
-    </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-4 border-t border-[#E2E8F0]">
+        <div class="space-y-2.5">
+          <h3 class="text-sm font-bold text-[#0F172A]">Historial de movimientos</h3>
+          <div id="walletTransactionsList" class="space-y-2 max-h-64 overflow-y-auto pr-1 text-xs text-[#475569]">
+            Cargando movimientos...
+          </div>
+        </div>
+        <div class="space-y-2.5">
+          <div>
+            <h3 class="text-sm font-bold text-[#0F172A]">Mis cupones emitidos</h3>
+            <p class="text-[11px] text-[#475569]">Presenta este código en ventanilla municipal o comercio aliado.</p>
+          </div>
+          <div id="walletRedemptionsList" class="space-y-2 max-h-64 overflow-y-auto pr-1 text-xs text-[#475569]">
+            Cargando cupones...
+          </div>
+        </div>
+      </div>
+    </section>
 
-    <div>
-      <label for="weightRange"
-        class="block text-xs font-semibold text-slate-600 mb-1">
-        Peso estimado
-      </label>
-      <select id="weightRange" required
-        class="w-full border border-slate-200 rounded-xl p-3 text-sm">
-        <option value="">Selecciona un rango</option>
-        <option value="0-5kg">0 a 5 kg</option>
-        <option value="5-10kg">5 a 10 kg</option>
-        <option value="10-20kg">10 a 20 kg</option>
-      </select>
-    </div>
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-3">
+        <div class="flex items-center justify-between border-b border-[#E2E8F0] pb-2.5">
+          <h3 class="text-sm font-bold text-[#0F172A]">Mis bolsas registradas</h3>
+          <button id="refreshPackages" type="button" class="text-xs font-semibold text-[#047857] hover:underline">Actualizar</button>
+        </div>
+        <div id="packageList" class="space-y-2 text-xs text-[#475569] max-h-60 overflow-y-auto pr-1">
+          Cargando bolsas...
+        </div>
+      </div>
 
-    <button id="dropGoButton" type="submit"
-      class="w-full bg-emerald-600 hover:bg-emerald-700
-      disabled:opacity-50 text-white py-3 rounded-xl
-      font-bold text-sm">
-      Registrar bolsa Drop & Go
-    </button>
-  </form>
+      <div class="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-3">
+        <div class="flex items-center justify-between border-b border-[#E2E8F0] pb-2.5">
+          <h3 class="text-sm font-bold text-[#0F172A]">Alertas de recolección</h3>
+          <button id="refreshNotifications" type="button" class="text-xs font-semibold text-[#047857] hover:underline">Actualizar</button>
+        </div>
+        <div id="notificationList" class="space-y-2 text-xs text-[#475569] max-h-60 overflow-y-auto pr-1">
+          Sin notificaciones recientes.
+        </div>
+      </div>
+    </section>
 
-  <div id="dropGoMessage" role="status"
-    aria-live="polite" class="hidden p-3 rounded-xl text-sm">
-  </div>
-
-  <div id="packageResult"
-    class="hidden bg-emerald-50 border border-emerald-200
-    rounded-xl p-5 text-center">
-    <p class="text-sm text-emerald-700 font-semibold">
-      Código de seguimiento
-    </p>
-    <p id="packageCode"
-      class="text-2xl font-extrabold text-emerald-900
-      break-all mt-2"></p>
-    <p class="text-xs text-slate-500 mt-2">
-      Guarda este código para identificar tu bolsa.
-    </p>
-  </div>
-
-  <div class="border-t pt-4">
-    <div class="flex items-center justify-between gap-2">
-      <h3 class="font-bold text-slate-800">
-        Mis bolsas registradas
-      </h3>
-      <button id="refreshPackages" type="button"
-        class="text-sm font-semibold text-emerald-700">
-        Actualizar
-      </button>
-    </div>
-
-    <div id="packageList"
-      class="space-y-2 mt-3 text-sm text-slate-600">
-      Introduce tu ID de ciudadano para consultar las bolsas.
-    </div>
-  </div>
-
-  <div class="pt-4 border-t border-slate-100">
-    <div class="flex items-center justify-between gap-2">
-      <h3 class="font-bold text-slate-800">
-        Alertas de recolección
-      </h3>
-      <button id="refreshNotifications" type="button"
-        class="text-sm font-semibold text-emerald-700">
-        Actualizar
-      </button>
-    </div>
-
-    <div id="notificationList"
-      class="space-y-2 mt-3 text-sm text-slate-600">
-      Sin notificaciones recientes.
-    </div>
-  </div>
-</section>
-
-    <footer class="text-center text-xs text-slate-400 pb-4">
-      Municipalidad Distrital del Rímac · Proyecto EcoSystem
+    <footer class="text-center text-xs text-[#64748B] pb-4">
+      Municipalidad Distrital del Rímac · EcoSystem
     </footer>
   </main>
 
@@ -279,20 +232,24 @@
     const BASE_URL = window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
     const API = `${BASE_URL}/api/v1/containers`;
     const DROP_GO_API = `${BASE_URL}/api/v1/drop-and-go`;
+    const REWARDS_API = `${BASE_URL}/api/v1/rewards`;
+
+    const CATEGORY_LABELS = {
+      ARBITRIOS: "Descuento en arbitrios",
+      CUPON: "Cupón vecinal",
+      TRANSFERENCIA: "Beneficio directo",
+      PRODUCTO: "Kit ecológico"
+    };
 
     const map = L.map("map").setView([-12.033, -77.029], 14);
-
     L.tileLayer(
       "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
-      {
-        maxZoom: 19,
-        attribution: "Tiles &copy; Esri"
-      }
+      { maxZoom: 19, attribution: "Tiles &copy; Esri" }
     ).addTo(map);
 
     const markerLayer = L.layerGroup().addTo(map);
-
     let selectedContainer = null;
+    let currentWalletBalance = 0;
 
     const statusMsg = document.getElementById("statusMsg");
     const containerInput = document.getElementById("containerId");
@@ -321,39 +278,38 @@
     function showMessage(message, error = false) {
       statusMsg.textContent = message;
       statusMsg.className = error
-        ? "rounded-xl p-3 text-sm font-medium bg-rose-50 text-rose-700 border border-rose-200"
-        : "rounded-xl p-3 text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-200";
+        ? "rounded-lg p-3 text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200"
+        : "rounded-lg p-3 text-xs font-medium bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]";
+    }
+
+    function showWalletToast(message, error = false) {
+      const el = document.getElementById("walletToast");
+      el.textContent = message;
+      el.className = error
+        ? "rounded-lg p-3 text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200"
+        : "rounded-lg p-3 text-xs font-medium bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]";
     }
 
     function selectContainer(container) {
       selectedContainer = container;
-
-      containerInput.value = `${container.id} - ${container.name}`;
+      containerInput.value = `${container.code} - ${container.name}`;
       document.getElementById("dropContainer").value = `${container.code} - ${container.name}`;
-
       showMessage(`Seleccionaste: ${container.name}`);
     }
 
     async function loadContainers() {
       try {
         const response = await fetch(`${API}/`);
-
-        if (!response.ok) {
-          throw new Error(`Error HTTP ${response.status}`);
-        }
-
+        if (!response.ok) throw new Error(`Error ${response.status}`);
         const containers = await response.json();
-
-        const active = containers.filter(
-          container => container.status !== "INACTIVO"
-        );
+        const active = containers.filter((c) => c.status !== "INACTIVO");
 
         markerLayer.clearLayers();
         const prevId = selectedContainer ? selectedContainer.id : null;
-        const retained = prevId ? active.find(c => c.id === prevId) : null;
+        const retained = prevId ? active.find((c) => c.id === prevId) : null;
         selectedContainer = retained || null;
         if (retained) {
-          containerInput.value = `${retained.id} - ${retained.name}`;
+          containerInput.value = `${retained.code} - ${retained.name}`;
           document.getElementById("dropContainer").value = `${retained.code} - ${retained.name}`;
         } else {
           containerInput.value = "";
@@ -361,138 +317,81 @@
         }
 
         document.getElementById("total").textContent = active.length;
-        document.getElementById("available").textContent =
-          active.filter(c => c.status === "DISPONIBLE").length;
-        document.getElementById("full").textContent =
-          active.filter(c => c.status === "LLENO").length;
+        document.getElementById("available").textContent = active.filter((c) => c.status === "DISPONIBLE").length;
+        document.getElementById("full").textContent = active.filter((c) => c.status === "LLENO").length;
 
         const bounds = [];
-
         for (const container of active) {
           const isFull = container.status === "LLENO";
-          const color = isFull ? "#e11d48" : "#059669";
-
-          const marker = L.circleMarker(
-            [container.latitude, container.longitude],
-            {
-              radius: 10,
-              color: "#ffffff",
-              weight: 2,
-              fillColor: color,
-              fillOpacity: 0.95
-            }
-          );
+          const marker = L.circleMarker([container.latitude, container.longitude], {
+            radius: 10,
+            color: "#ffffff",
+            weight: 2,
+            fillColor: isFull ? "#e11d48" : "#059669",
+            fillOpacity: 0.95
+          });
 
           const popup = document.createElement("div");
-
           const name = document.createElement("strong");
           name.textContent = container.name;
-
           const address = document.createElement("p");
           address.textContent = container.address;
-
           const state = document.createElement("p");
           state.textContent = `Estado: ${container.status}`;
-
           const reports = document.createElement("p");
-          reports.textContent =
-            `Reportes registrados: ${container.current_reports_count}`;
-
+          reports.textContent = `Reportes registrados: ${container.current_reports_count}`;
           popup.append(name, address, state, reports);
 
           if (container.status === "DISPONIBLE") {
             const chooseButton = document.createElement("button");
+            chooseButton.type = "button";
             chooseButton.textContent = "Seleccionar contenedor";
             chooseButton.style.cssText =
-              "background:#059669;color:white;padding:7px 10px;" +
-              "border-radius:8px;cursor:pointer;margin-top:5px";
-
-            chooseButton.addEventListener("click", () => {
-              selectContainer(container);
-            });
-
+              "background:#047857;color:white;padding:6px 10px;border-radius:6px;cursor:pointer;margin-top:6px;font-weight:600";
+            chooseButton.addEventListener("click", () => selectContainer(container));
             popup.append(chooseButton);
           }
 
           marker.bindPopup(popup);
           marker.addTo(markerLayer);
-
           bounds.push([container.latitude, container.longitude]);
         }
 
         if (bounds.length) {
-          map.fitBounds(bounds, {
-            padding: [35, 35],
-            maxZoom: 15
-          });
+          map.fitBounds(bounds, { padding: [35, 35], maxZoom: 15 });
         }
-
-        showMessage(
-          `Mapa actualizado: ${active.length} contenedores activos.`
-        );
-
       } catch (error) {
-        console.error(error);
-        showMessage(
-          `No se pudieron cargar los contenedores: ${error.message}`,
-          true
-        );
+        showMessage(`No se pudieron cargar los contenedores: ${error.message}`, true);
       }
     }
 
     async function reportFull(event) {
       event.preventDefault();
-
       if (!selectedContainer) {
-        showMessage(
-          "Selecciona primero un contenedor disponible.",
-          true
-        );
+        showMessage("Selecciona primero un contenedor disponible en el mapa.", true);
         return;
       }
-
-      const citizenId = Number(
-        document.getElementById("citizenId").value
-      );
-
+      const citizenId = Number(document.getElementById("citizenId").value);
       if (!Number.isSafeInteger(citizenId) || citizenId <= 0) {
-        showMessage(
-          "Introduce un ID de ciudadano válido.",
-          true
-        );
+        showMessage("Tu sesión no tiene un identificador de ciudadano válido.", true);
         return;
       }
 
       reportButton.disabled = true;
-
       try {
-        const response = await fetch(
-          `${API}/${selectedContainer.id}/report-full`,
-          {
-            method: "POST",
-            headers: getAuthHeaders(true),
-            body: JSON.stringify({ citizen_id: citizenId })
-          }
-        );
-
+        const response = await fetch(`${API}/${selectedContainer.id}/report-full`, {
+          method: "POST",
+          headers: getAuthHeaders(true),
+          body: JSON.stringify({ citizen_id: citizenId })
+        });
         const data = await response.json();
-
         if (!response.ok) {
-          const detail =
-            typeof data.detail === "string"
-              ? data.detail
-              : `Error HTTP ${response.status}`;
-          throw new Error(detail);
+          throw new Error(typeof data.detail === "string" ? data.detail : `Error ${response.status}`);
         }
-
         await loadContainers();
-
         showMessage(
-          `Reporte registrado: ${data.container_code} - ` +
-          `${data.reports_registered}/${data.threshold_required}. ` +
-          `Estado: ${data.current_status}`
+          `Reporte registrado: ${data.container_code} (${data.reports_registered}/${data.threshold_required}). Estado: ${data.current_status}`
         );
-
       } catch (error) {
         showMessage(error.message, true);
       } finally {
@@ -500,45 +399,26 @@
       }
     }
 
-    document.getElementById("reportForm")
-      .addEventListener("submit", reportFull);
-
-    document.getElementById("refreshButton")
-      .addEventListener("click", loadContainers);
-    
-        
     const dropGoForm = document.getElementById("dropGoForm");
     const dropGoButton = document.getElementById("dropGoButton");
 
     function showDropGoMessage(message, error = false) {
       const element = document.getElementById("dropGoMessage");
-
       element.textContent = message;
       element.className = error
-        ? "p-3 rounded-xl text-sm bg-rose-50 text-rose-700"
-        : "p-3 rounded-xl text-sm bg-emerald-50 text-emerald-700";
+        ? "rounded-lg p-3 text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200"
+        : "rounded-lg p-3 text-xs font-medium bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]";
     }
 
     async function registerDropGo(event) {
       event.preventDefault();
-
       if (!selectedContainer) {
-        showDropGoMessage(
-          "Selecciona primero un contenedor en el mapa.",
-          true
-        );
+        showDropGoMessage("Selecciona primero un contenedor en el mapa.", true);
         return;
       }
-
-      const citizenId = Number(
-        document.getElementById("citizenId").value
-      );
-
+      const citizenId = Number(document.getElementById("citizenId").value);
       if (!Number.isSafeInteger(citizenId) || citizenId <= 0) {
-        showDropGoMessage(
-          "Introduce un ID de ciudadano válido.",
-          true
-        );
+        showDropGoMessage("Tu sesión no tiene un identificador válido.", true);
         return;
       }
 
@@ -552,34 +432,20 @@
 
       dropGoButton.disabled = true;
       dropGoButton.textContent = "Registrando bolsa...";
-
       try {
         const response = await fetch(`${DROP_GO_API}/requests`, {
           method: "POST",
           headers: getAuthHeaders(true),
           body: JSON.stringify(payload)
         });
-
         const result = await response.json();
-
         if (!response.ok) {
-          throw new Error(
-            typeof result.detail === "string"
-              ? result.detail
-              : `Error HTTP ${response.status}`
-          );
+          throw new Error(typeof result.detail === "string" ? result.detail : `Error ${response.status}`);
         }
-
-        document.getElementById("packageCode").textContent =
-          result.package_code;
-
-        document.getElementById("packageResult")
-          .classList.remove("hidden");
-
+        document.getElementById("packageCode").textContent = result.package_code;
+        document.getElementById("packageResult").classList.remove("hidden");
         showDropGoMessage("Bolsa registrada correctamente.");
-
         await loadCitizenPackages();
-
       } catch (error) {
         showDropGoMessage(error.message, true);
       } finally {
@@ -590,127 +456,252 @@
 
     async function loadCitizenPackages() {
       const list = document.getElementById("packageList");
-      const citizenId = Number(
-        document.getElementById("citizenId").value
-      );
-
+      const citizenId = Number(document.getElementById("citizenId").value);
       if (!Number.isSafeInteger(citizenId) || citizenId <= 0) {
-        list.textContent = "Introduce un ID de ciudadano válido.";
+        list.textContent = "Inicia sesión para consultar tus bolsas.";
         return;
       }
-
-      list.textContent = "Consultando bolsas...";
-
       try {
-        const response = await fetch(
-          `${DROP_GO_API}/requests/citizen/${citizenId}`,
-          { headers: getAuthHeaders() }
-        );
-
-        if (!response.ok) {
-          throw new Error(`Error HTTP ${response.status}`);
-        }
-
+        const response = await fetch(`${DROP_GO_API}/requests/citizen/${citizenId}`, {
+          headers: getAuthHeaders()
+        });
+        if (!response.ok) throw new Error(`Error ${response.status}`);
         const packages = await response.json();
-
         list.replaceChildren();
-
-        if (packages.length === 0) {
+        if (!packages.length) {
           list.textContent = "Todavía no tienes bolsas registradas.";
           return;
         }
-
         for (const pkg of packages) {
           const card = document.createElement("div");
-          card.className =
-            "bg-slate-50 border border-slate-200 rounded-xl p-3";
-
+          card.className = "bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-3 flex items-center justify-between gap-2";
+          const left = document.createElement("div");
           const code = document.createElement("p");
-          code.className = "font-bold";
+          code.className = "font-mono font-bold text-[#0F172A]";
           code.textContent = pkg.package_code;
-
           const details = document.createElement("p");
-          details.textContent =
-            `${pkg.material_type} · ${pkg.weight_range_declared}`;
+          details.className = "text-[#475569]";
+          details.textContent = `${pkg.material_type} · ${pkg.weight_range_declared}`;
+          left.append(code, details);
 
-          const status = document.createElement("p");
-          status.textContent = `Estado: ${pkg.status}`;
-
-          card.append(code, details, status);
+          const statusBadge = document.createElement("span");
+          statusBadge.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-[#E2E8F0] text-[#0F172A]";
+          statusBadge.textContent = pkg.status;
+          card.append(left, statusBadge);
           list.appendChild(card);
         }
-
       } catch (error) {
-        list.textContent = `Error al consultar bolsas: ${error.message}`;
+        list.textContent = `No se pudieron consultar tus bolsas: ${error.message}`;
       }
     }
 
     async function loadCitizenNotifications() {
       const list = document.getElementById("notificationList");
       const citizenId = Number(document.getElementById("citizenId").value);
-      if (!Number.isSafeInteger(citizenId) || citizenId <= 0) {
-        list.textContent = "Introduce tu ID de ciudadano para ver tus alertas.";
-        return;
-      }
-      list.textContent = "Consultando alertas...";
+      if (!Number.isSafeInteger(citizenId) || citizenId <= 0) return;
       try {
-        const response = await fetch(
-          `${DROP_GO_API}/notifications/${citizenId}`,
-          { headers: getAuthHeaders() }
-        );
-        if (!response.ok) {
-          throw new Error(`Error HTTP ${response.status}`);
-        }
+        const response = await fetch(`${DROP_GO_API}/notifications/${citizenId}`, {
+          headers: getAuthHeaders()
+        });
+        if (!response.ok) throw new Error(`Error ${response.status}`);
         const items = await response.json();
         list.replaceChildren();
-        if (items.length === 0) {
+        if (!items.length) {
           list.textContent = "No tienes alertas de recolección por ahora.";
           return;
         }
         for (const item of items) {
           const card = document.createElement("div");
-          card.className = "bg-emerald-50 border border-emerald-200 rounded-xl p-3";
-          const head = document.createElement("div");
-          head.className = "flex items-center justify-between gap-2";
+          card.className = "bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg p-3";
           const title = document.createElement("p");
-          title.className = "font-bold text-emerald-900";
+          title.className = "font-bold text-[#065F46]";
           title.textContent = item.title;
-          const channel = document.createElement("span");
-          channel.className = "text-xs font-semibold text-emerald-700";
-          channel.textContent = item.channel === "IN_APP+WEB_PUSH+EMAIL_AUDIT"
-            ? "Portal · Web · Correo"
-            : item.channel;
-          head.append(title, channel);
           const msg = document.createElement("p");
-          msg.className = "text-slate-700 mt-1";
+          msg.className = "text-[#0F172A] mt-0.5";
           msg.textContent = item.message;
-          card.append(head, msg);
+          card.append(title, msg);
           list.appendChild(card);
         }
       } catch (error) {
-        list.textContent = `Error al consultar alertas: ${error.message}`;
+        list.textContent = `No se pudieron consultar las alertas: ${error.message}`;
       }
     }
 
-    dropGoForm.addEventListener("submit", registerDropGo);
+    async function loadWallet() {
+      const txList = document.getElementById("walletTransactionsList");
+      const redList = document.getElementById("walletRedemptionsList");
+      try {
+        const res = await fetch(`${REWARDS_API}/wallet/me`, { headers: getAuthHeaders() });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
 
-    document.getElementById("refreshPackages")
-      .addEventListener("click", loadCitizenPackages);
-    document.getElementById("refreshNotifications")
-      .addEventListener("click", loadCitizenNotifications);
+        currentWalletBalance = Number(data.eco_points_balance || 0);
+        document.getElementById("kpiWalletPoints").textContent = `${currentWalletBalance} pts`;
+        document.getElementById("walletBalance").textContent = `${currentWalletBalance} puntos`;
+
+        txList.replaceChildren();
+        if (!data.transactions || !data.transactions.length) {
+          txList.textContent = "Aún no tienes movimientos registrados.";
+        } else {
+          data.transactions.forEach((tx) => {
+            const isCredit = tx.transaction_type === "CREDITO" || tx.points_delta > 0;
+            const row = document.createElement("div");
+            row.className = "bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-3 flex items-center justify-between gap-2";
+            const left = document.createElement("div");
+            left.className = "min-w-0";
+            const desc = document.createElement("p");
+            desc.className = "font-medium text-[#0F172A] truncate";
+            desc.textContent = tx.description || tx.reference_code;
+            const ref = document.createElement("p");
+            ref.className = "text-[11px] text-[#64748B]";
+            ref.textContent = `${tx.reference_code} · Saldo: ${tx.balance_after} pts`;
+            left.append(desc, ref);
+
+            const delta = document.createElement("span");
+            delta.className = isCredit
+              ? "shrink-0 font-bold text-[#047857]"
+              : "shrink-0 font-bold text-rose-600";
+            delta.textContent = `${tx.points_delta > 0 ? "+" : ""}${tx.points_delta} pts`;
+            row.append(left, delta);
+            txList.appendChild(row);
+          });
+        }
+
+        redList.replaceChildren();
+        if (!data.redemptions || !data.redemptions.length) {
+          redList.textContent = "Todavía no has canjeado beneficios.";
+        } else {
+          data.redemptions.forEach((red) => {
+            const row = document.createElement("div");
+            row.className = "bg-[#ECFDF5]/60 border border-[#A7F3D0] rounded-lg p-3 flex items-center justify-between gap-2";
+            const left = document.createElement("div");
+            const code = document.createElement("p");
+            code.className = "font-mono font-bold text-[#065F46]";
+            code.textContent = red.coupon_code;
+            const meta = document.createElement("p");
+            meta.className = "text-[11px] text-[#475569]";
+            meta.textContent = `${red.points_spent} puntos canjeados`;
+            left.append(code, meta);
+
+            const badge = document.createElement("span");
+            badge.className = "shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-[#A7F3D0] text-[#047857]";
+            badge.textContent = red.status;
+            row.append(left, badge);
+            redList.appendChild(row);
+          });
+        }
+      } catch (error) {
+        txList.textContent = `No se pudo cargar tu billetera: ${error.message}`;
+        redList.textContent = "";
+      }
+    }
+
+    async function loadCatalog() {
+      const container = document.getElementById("rewardsCatalogList");
+      const countLabel = document.getElementById("catalogCountLabel");
+      try {
+        const res = await fetch(`${REWARDS_API}/catalog`, { headers: getAuthHeaders() });
+        const items = await res.json();
+        if (!res.ok) throw new Error(items.detail || `Error ${res.status}`);
+
+        container.replaceChildren();
+        countLabel.textContent = `${items.length} beneficios disponibles`;
+        if (!items.length) {
+          const empty = document.createElement("p");
+          empty.className = "col-span-full text-xs text-[#64748B]";
+          empty.textContent = "No hay recompensas activas en este momento.";
+          container.appendChild(empty);
+          return;
+        }
+
+        items.forEach((item) => {
+          const canRedeem = item.stock > 0 && currentWalletBalance >= item.points_cost;
+          const missingPoints = Math.max(0, item.points_cost - currentWalletBalance);
+          const card = document.createElement("article");
+          card.className = "bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4 flex flex-col justify-between gap-3";
+
+          const top = document.createElement("div");
+          top.className = "space-y-1";
+          const title = document.createElement("h4");
+          title.className = "text-sm font-bold text-[#0F172A]";
+          title.textContent = item.name;
+          const desc = document.createElement("p");
+          desc.className = "text-xs text-[#475569] truncate";
+          desc.textContent = item.description || "Beneficio municipal por reciclaje verificado.";
+          top.append(title, desc);
+
+          const footer = document.createElement("div");
+          footer.className = "flex items-center justify-between gap-2 pt-2 border-t border-[#E2E8F0]";
+          const cost = document.createElement("span");
+          cost.className = "text-sm font-bold text-[#047857]";
+          cost.textContent = `${item.points_cost} pts`;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.disabled = !canRedeem;
+          btn.className = canRedeem
+            ? "bg-[#047857] hover:bg-[#065F46] text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+            : "bg-slate-200 text-slate-500 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-not-allowed";
+          btn.textContent = item.stock <= 0
+            ? "Agotado"
+            : canRedeem
+              ? "Canjear"
+              : `Te faltan ${missingPoints} pts`;
+          btn.addEventListener("click", () => redeemReward(item));
+          footer.append(cost, btn);
+
+          card.append(top, footer);
+          container.appendChild(card);
+        });
+      } catch (error) {
+        countLabel.textContent = "";
+        container.textContent = `No se pudo cargar el catálogo: ${error.message}`;
+      }
+    }
+
+    async function redeemReward(item) {
+      try {
+        const res = await fetch(`${REWARDS_API}/redeem`, {
+          method: "POST",
+          headers: getAuthHeaders(true),
+          body: JSON.stringify({ reward_id: item.id })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
+
+        document.getElementById("couponRewardName").textContent = data.reward_name;
+        document.getElementById("couponCodeValue").textContent = data.coupon_code;
+        document.getElementById("couponBanner").classList.remove("hidden");
+        showWalletToast(`Canje exitoso: cupón ${data.coupon_code} emitido. Saldo restante: ${data.remaining_balance} pts.`);
+        await refreshWalletAndCatalog();
+      } catch (error) {
+        showWalletToast(error.message, true);
+      }
+    }
+
+    async function refreshWalletAndCatalog() {
+      await loadWallet();
+      await loadCatalog();
+    }
+
+    document.getElementById("reportForm").addEventListener("submit", reportFull);
+    document.getElementById("refreshButton").addEventListener("click", loadContainers);
+    dropGoForm.addEventListener("submit", registerDropGo);
+    document.getElementById("refreshPackages").addEventListener("click", loadCitizenPackages);
+    document.getElementById("refreshNotifications").addEventListener("click", loadCitizenNotifications);
+    document.getElementById("refreshWalletBtn").addEventListener("click", refreshWalletAndCatalog);
 
     try {
       const savedUser = JSON.parse(localStorage.getItem("ecosystem_user") || "null");
       if (savedUser && savedUser.user_id) {
-        const citizenInput = document.getElementById("citizenId");
-        citizenInput.value = savedUser.user_id;
-        citizenInput.readOnly = true;
+        document.getElementById("citizenId").value = savedUser.user_id;
         loadCitizenPackages();
         loadCitizenNotifications();
       }
     } catch (e) {}
 
     loadContainers();
+    refreshWalletAndCatalog();
   </script>
   <script src="assets/eco-shell.js"></script>
 </body>
