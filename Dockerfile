@@ -10,6 +10,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 RUN useradd --create-home --shell /bin/bash appuser \
+    && mkdir -p /code/storage/uploads \
     && chown -R appuser:appuser /code
 
 USER appuser

@@ -37,6 +37,9 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-ecosystem_rimac_jwt_secret_2026}
       ENABLE_DEMO_SEED: ${ENABLE_DEMO_SEED:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      MEDIA_UPLOAD_DIR: /code/storage/uploads
+    volumes:
+      - uploads_data:/code/storage/uploads
     ports:
       - "${API_PORT:-8000}:8000"
     networks:
@@ -54,3 +57,4 @@ networks:
 
 volumes:
   postgis_data:
+  uploads_data:

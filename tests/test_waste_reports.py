@@ -1,6 +1,9 @@
 import json
 from pathlib import Path
-
+import base64
+from io import BytesIO
+from PIL import Image
+from sqlalchemy import select
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -11,7 +14,10 @@ from app.core.config import get_settings
 from app.core.database import Base, get_db
 from app.modules.auth.security import create_access_token
 from app.modules.containers.models import DistrictBoundary
-from app.modules.waste_reports.models import AbandonedWasteReport
+from app.modules.waste_reports.models import (
+    AbandonedWasteReport,
+    WasteReportImage
+)
 from app.modules.waste_reports.router import router as waste_router
 
 # Configurar la base de datos aislada
@@ -63,7 +69,8 @@ def prepare_database():
         bind=test_engine,
         tables=[
             DistrictBoundary.__table__,
-            AbandonedWasteReport.__table__
+            AbandonedWasteReport.__table__,
+            WasteReportImage.__table__
         ]
     )
 
@@ -111,13 +118,22 @@ def prepare_database():
     yield
     test_engine.dispose()
 
-# Aislar los registros entre pruebas
+# Limpiar la base de datos y el almacenamiento temporal antes y después de cada prueba
 @pytest.fixture(autouse=True)
-def clean_waste_reports():
+def clean_waste_reports(tmp_path, monkeypatch):
+
+    monkeypatch.setattr(
+        settings,
+        "MEDIA_UPLOAD_DIR",
+        str(tmp_path)
+    )
+
     with test_engine.begin() as conn:
         conn.execute(
             text("""
-                TRUNCATE TABLE abandoned_waste_reports
+                TRUNCATE TABLE
+                    abandoned_waste_reports,
+                    waste_report_images
                 RESTART IDENTITY CASCADE
             """)
         )
@@ -127,7 +143,9 @@ def clean_waste_reports():
     with test_engine.begin() as conn:
         conn.execute(
             text("""
-                TRUNCATE TABLE abandoned_waste_reports
+                TRUNCATE TABLE
+                    abandoned_waste_reports,
+                    waste_report_images
                 RESTART IDENTITY CASCADE
             """)
         )
@@ -143,10 +161,24 @@ def client():
 
 @pytest.fixture
 def sample_report():
+
+    buffer = BytesIO()
+    Image.new(
+        "RGB",
+        (1600, 1200),
+        "green"
+    ).save(buffer, format="PNG")
+
+    encoded = base64.b64encode(
+        buffer.getvalue()
+    ).decode("ascii")
+
     return {
         "citizen_id": 101,
         "description": "Bolsas de basura abandonadas",
-        "photo_evidence_url": "/static/uploads/prueba.jpg",
+        "photo_evidence_url": (
+            f"data:image/png;base64,{encoded}"
+        ),
         "address_reference": "Rímac, Lima",
         "latitude": -12.0251,
         "longitude": -77.0312
@@ -264,3 +296,137 @@ def test_reject_waste_report_outside_rimac(
 
     assert "detail" in data
     assert "dentro del" in data["detail"]
+
+# TEST 6: Verificar que la imagen no se guarde como Base64
+def test_waste_report_stores_image_path(client, sample_report):
+
+    response = client.post(
+        "/api/v1/waste-reports/",
+        json=sample_report
+    )
+
+    assert response.status_code == 201, response.text
+
+    photo_url = response.json()["photo_evidence_url"]
+
+    assert photo_url.startswith(
+        "/api/v1/waste-reports/images/"
+    )
+
+    assert photo_url.endswith(".webp")
+    assert "base64" not in photo_url
+
+    filename = photo_url.rsplit("/", 1)[1]
+
+    with TestingSessionLocal() as db:
+
+        image = db.scalar(
+            select(WasteReportImage).where(
+                WasteReportImage.file_path == filename
+            )
+        )
+
+        assert image is not None
+        assert image.mime_type == "image/webp"
+
+        assert image.width == 1280
+        assert image.size_bytes > 0
+
+    assert (
+        Path(settings.MEDIA_UPLOAD_DIR) / filename
+    ).exists()
+
+
+# TEST 7: Consultar la fotografía almacenada
+def test_get_waste_report_image(client, sample_report):
+
+    response = client.post(
+        "/api/v1/waste-reports/",
+        json=sample_report
+    )
+
+    assert response.status_code == 201
+
+    photo_url = response.json()["photo_evidence_url"]
+
+    image_response = client.get(photo_url)
+
+    assert image_response.status_code == 200
+
+    assert image_response.headers[
+        "content-type"
+    ].startswith("image/webp")
+
+    with Image.open(BytesIO(image_response.content)) as image:
+        assert image.format == "WEBP"
+
+
+# TEST 8: Reutilizar una imagen en dos denuncias
+def test_waste_reports_reuse_same_image(client, sample_report):
+
+    first = client.post(
+        "/api/v1/waste-reports/",
+        json=sample_report
+    )
+
+    second = client.post(
+        "/api/v1/waste-reports/",
+        json=sample_report
+    )
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+
+    assert first.json()["id"] != second.json()["id"]
+
+    assert (
+        first.json()["photo_evidence_url"]
+        == second.json()["photo_evidence_url"]
+    )
+
+    with TestingSessionLocal() as db:
+        images = db.scalars(
+            select(WasteReportImage)
+        ).all()
+
+        assert len(images) == 1
+
+    assert len(
+        list(Path(settings.MEDIA_UPLOAD_DIR).glob("*.webp"))
+    ) == 1
+
+
+# TEST 9: Rechazar imágenes falsas
+def test_reject_invalid_waste_report_image(client, sample_report):
+
+    payload = sample_report.copy()
+
+    payload["photo_evidence_url"] = (
+        "data:image/jpeg;base64,abc"
+    )
+
+    response = client.post(
+        "/api/v1/waste-reports/",
+        json=payload
+    )
+
+    assert response.status_code == 422
+
+
+# TEST 10: Rechazar acceso a imágenes sin JWT
+def test_image_requires_authentication(client, sample_report):
+
+    response = client.post(
+        "/api/v1/waste-reports/",
+        json=sample_report
+    )
+
+    assert response.status_code == 201
+
+    photo_url = response.json()["photo_evidence_url"]
+
+    with TestClient(api_app) as anonymous_client:
+
+        response = anonymous_client.get(photo_url)
+
+        assert response.status_code == 401

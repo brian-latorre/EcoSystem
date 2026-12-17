@@ -79,6 +79,15 @@ def prepare_test_database():
         tables=TABLES
     )
 
+    # Actualizar el esquema de la base de datos de pruebas
+    with test_engine.begin() as conn:
+        conn.execute(
+            text("""
+                ALTER TABLE containers
+                ADD COLUMN IF NOT EXISTS report_threshold INTEGER NULL
+            """)
+        )
+
     # Cargar el polígono del Rímac
     with open(
         GEOJSON_PATH,

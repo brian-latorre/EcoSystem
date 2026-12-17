@@ -11,3 +11,6 @@ __pycache__/
 .tmp_screenshots/
 .tmp_qa_before/
 .tmp_preview.db
+
+# Fotografías generadas por EcoSystem
+storage/uploads/

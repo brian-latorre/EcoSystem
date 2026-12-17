@@ -4,6 +4,9 @@ import hashlib
 from dataclasses import dataclass
 from io import BytesIO
 from PIL import Image, ImageOps, UnidentifiedImageError
+from pathlib import Path
+from uuid import uuid4
+from app.core.config import get_settings
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 25_000_000
@@ -163,3 +166,35 @@ def prepare_image(data_url: str) -> PreparedImage:
         width=width,
         height=height,
     )
+
+def save_prepared_image(
+    image: PreparedImage,
+    upload_dir: str | Path | None = None
+    ) -> str:
+    """
+    Guarda una imagen WebP en el sistema de archivos y devuelve su nombre relativo.
+    """
+
+    # 1. Obtener el directorio de almacenamiento
+    directory = Path(
+        upload_dir or get_settings().MEDIA_UPLOAD_DIR
+    )
+
+    # 2. Crear el directorio si no existe
+    directory.mkdir(parents=True, exist_ok=True)
+
+    # 3. Generar un nombre único mediante UUIDv4
+    filename = f"{uuid4().hex}.webp"
+
+    file_path = directory / filename
+
+    # 4. Guardar los bytes de la imagen sin sobrescribir
+    with file_path.open("xb") as file:
+        try:
+            file.write(image.content)
+        except OSError:
+            file.close()
+            file_path.unlink(missing_ok=True)
+            raise
+
+    return filename

@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     JWT_EXPIRE_MINUTES: int = 480
     ENABLE_DEMO_SEED: bool = True
     CORS_ORIGINS: str = "*"
+    MEDIA_UPLOAD_DIR: str = "storage/uploads"
 
     class Config:
         env_file = ".env"
