@@ -184,6 +184,24 @@ def redeem_reward_item(
         ) from exc
 
 
+@router.get(
+    "/redemptions/{coupon_code}",
+    response_model=CouponValidationResponse,
+)
+def get_redemption_coupon_status(
+    coupon_code: str,
+    _claims: Dict = Depends(require_catalog_admin),
+    service: RewardService = Depends(get_reward_service),
+):
+    try:
+        return service.get_redemption_coupon_status(coupon_code)
+    except RedemptionNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+
 @router.post(
     "/redemptions/{coupon_code}/validate",
     response_model=CouponValidationResponse,

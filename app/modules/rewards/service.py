@@ -136,6 +136,21 @@ class RewardService:
                 created_at=redemption.created_at,
             )
 
+    def get_redemption_coupon_status(self, coupon_code: str) -> CouponValidationResponse:
+        redemption = self._repository.get_redemption_by_coupon(coupon_code)
+        if not redemption:
+            raise RedemptionNotFoundError(f"Cupón {coupon_code} no encontrado")
+        reward = self._repository.get_reward_by_id(redemption.reward_id)
+        reward_name = reward.name if reward else "Beneficio municipal"
+        return CouponValidationResponse(
+            coupon_code=redemption.coupon_code,
+            reward_id=redemption.reward_id,
+            reward_name=reward_name,
+            points_spent=redemption.points_spent,
+            status=redemption.status,
+            created_at=redemption.created_at,
+        )
+
     def validate_redemption_coupon(self, coupon_code: str) -> CouponValidationResponse:
         with self._repository.transaction():
             redemption = self._repository.lock_redemption_by_coupon(coupon_code)
