@@ -59,7 +59,7 @@ Accesos locales:
   ```bash
   pytest -v --ignore=tests/test_rewards_concurrency.py --ignore=tests/containers --ignore=tests/test_waste_reports.py --ignore=tests/test_integration_harmony.py --ignore=tests/test_governance_staff.py
   ```
-- **Suite completa (requiere PostgreSQL/PostGIS activo con base `ecosystem_test_db`):**
+- **Suite completa (requiere PostgreSQL/PostGIS activo; crea automáticamente la base `ecosystem_test_db` si no existe):**
   ```bash
   # Configura DATABASE_URL para que apunte a ecosystem_test_db antes de ejecutar.
   python -m pytest -v
