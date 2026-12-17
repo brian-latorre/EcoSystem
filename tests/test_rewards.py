@@ -327,3 +327,36 @@ def test_validate_coupon_success_and_double_use_conflict():
         assert not_found_res.status_code == 404
     finally:
         app.dependency_overrides.clear()
+
+
+def test_wallet_and_redeem_require_citizen_and_ignore_foreign_identity():
+    client, sessions, token, admin_token, citizen_id = _setup_rewards_test_env()
+    try:
+        wallet = "/api/v1/rewards/wallet/me"
+        redeem = "/api/v1/rewards/redeem"
+        admin = {"Authorization": f"Bearer {admin_token}"}
+        assert client.get(wallet, headers=admin).status_code == 403
+        assert client.post(redeem, json={"reward_id": 1}, headers=admin).status_code == 403
+
+        with sessions() as db:
+            other = User(full_name="Otro", email="otro@example.org", password_hash="test",
+                         role=UserRole.CIUDADANO.value, eco_points_balance=500)
+            db.add(other)
+            db.commit()
+            other_id = other.id
+            other_token = create_access_token(other_id, other.role, other.email)
+
+        headers = {"Authorization": f"Bearer {token}"}
+        bag = next(r for r in client.get("/api/v1/rewards/catalog").json()
+                   if r["code"] == "REW-ECO-BAG")
+        response = client.post(f"{redeem}?user_id={other_id}", headers=headers,
+                               json={"reward_id": bag["id"]})
+        assert response.status_code == 201
+        mine = client.get(f"{wallet}?user_id={other_id}", headers=headers).json()
+        assert mine["user_id"] == citizen_id
+        assert mine["redemptions"][0]["coupon_code"] == response.json()["coupon_code"]
+        theirs = client.get(wallet, headers={"Authorization": f"Bearer {other_token}"}).json()
+        assert theirs["eco_points_balance"] == 500
+        assert theirs["redemptions"] == theirs["transactions"] == []
+    finally:
+        app.dependency_overrides.clear()

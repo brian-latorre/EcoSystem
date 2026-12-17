@@ -2,6 +2,8 @@ from typing import Dict, List, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.modules.auth.dependencies import require_roles
+from app.modules.auth.models import UserRole
 from app.modules.auth.security import decode_access_token
 from app.modules.rewards.repository import RewardRepository
 from app.modules.rewards.schemas import (
@@ -137,11 +139,11 @@ def delete_reward_item(
 
 @router.get("/wallet/me", response_model=WalletSummaryResponse)
 def get_my_wallet(
-    claims: Dict = Depends(get_current_user_claims),
+    claims: Dict = Depends(require_roles(UserRole.CIUDADANO)),
     service: RewardService = Depends(get_reward_service),
 ):
     try:
-        user_id = int(claims["sub"])
+        user_id = claims["user_id"]
         return service.get_wallet_summary(user_id)
     except WalletUserNotFoundError as exc:
         raise HTTPException(
@@ -157,11 +159,11 @@ def get_my_wallet(
 )
 def redeem_reward_item(
     payload: RedeemRequest,
-    claims: Dict = Depends(get_current_user_claims),
+    claims: Dict = Depends(require_roles(UserRole.CIUDADANO)),
     service: RewardService = Depends(get_reward_service),
 ):
     try:
-        user_id = int(claims["sub"])
+        user_id = claims["user_id"]
         return service.redeem_reward(user_id=user_id, reward_id=payload.reward_id)
     except (RewardNotFoundError, WalletUserNotFoundError) as exc:
         raise HTTPException(
