@@ -1,8 +1,9 @@
 from typing import Dict, List, Optional
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.modules.auth.dependencies import require_roles
+from app.modules.auth.dependencies import bearer_scheme, require_roles
 from app.modules.auth.models import UserRole
 from app.modules.auth.security import decode_access_token
 from app.modules.rewards.repository import RewardRepository
@@ -38,13 +39,19 @@ def get_reward_service(db: Session = Depends(get_db)) -> RewardService:
     return RewardService(RewardRepository(db))
 
 
-def _extract_claims(authorization: Optional[str]) -> Dict:
-    if not authorization or not authorization.startswith("Bearer "):
+def _extract_claims(
+    credentials: Optional[HTTPAuthorizationCredentials],
+) -> Dict:
+    if (
+        credentials is None
+        or credentials.scheme.lower() != "bearer"
+        or not credentials.credentials.strip()
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token Bearer requerido",
         )
-    token = authorization.split(" ", 1)[1].strip()
+    token = credentials.credentials.strip()
     try:
         return decode_access_token(token)
     except ValueError as exc:
@@ -55,9 +62,9 @@ def _extract_claims(authorization: Optional[str]) -> Dict:
 
 
 def get_current_user_claims(
-    authorization: Optional[str] = Header(default=None),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
 ) -> Dict:
-    return _extract_claims(authorization)
+    return _extract_claims(credentials)
 
 
 def require_catalog_admin(
@@ -74,11 +81,11 @@ def require_catalog_admin(
 @router.get("/catalog", response_model=List[RewardItemResponse])
 def list_rewards_catalog(
     include_inactive: bool = Query(default=False),
-    authorization: Optional[str] = Header(default=None),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     service: RewardService = Depends(get_reward_service),
 ):
     if include_inactive:
-        claims = _extract_claims(authorization)
+        claims = _extract_claims(credentials)
         if claims.get("role") not in ADMIN_CATALOG_ROLES:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
