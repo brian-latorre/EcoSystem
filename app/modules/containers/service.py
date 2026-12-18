@@ -109,13 +109,6 @@ class ContainerThresholdService:
                 detail="Contenedor no encontrado o inactivo"
             )
 
-        if container.status == "LLENO":
-            self.db.rollback()
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="El contenedor ya se encuentra lleno"
-            )
-
         # Comprobar si el ciudadano ya votó
         duplicate = self.db.scalar(
             select(ContainerCitizenReport).where(
@@ -137,13 +130,14 @@ class ContainerThresholdService:
         )
 
         threshold = self._resolve_report_threshold(container)
+        was_full = container.status == "LLENO"
 
         try:
             self.db.add(vote)
 
             container.current_reports_count += 1
 
-            if container.current_reports_count >= threshold:
+            if not was_full and container.current_reports_count >= threshold:
                 container.status = "LLENO"
 
                 event = ContainerFullEvent(
