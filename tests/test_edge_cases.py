@@ -386,3 +386,89 @@ def test_edge_cases_across_containers_routing_drop_and_go_plant_and_governance()
             assert "border-dashed" not in page_res.text
     finally:
         app.dependency_overrides.clear()
+
+
+def test_drop_and_go_batch_multiple_materials():
+    client, _ = _setup_sqlite_app()
+    citizen_hdr = _auth_header(2, "CIUDADANO", "ciudadano@rimac.pe")
+    driver_hdr = _auth_header(3, "CONDUCTOR", "conductor@rimac.pe")
+    try:
+        # 1. Batch with multiple materials generates unique tracking codes
+        res = client.post(
+            "/api/v1/drop-and-go/requests/batch",
+            headers=citizen_hdr,
+            json={
+                "citizen_id": 2,
+                "container_code": "CONT-EDGE-01",
+                "zone_sector": "Rímac Centro",
+                "bags": [
+                    {"material_type": "PLASTICO", "weight_range_declared": "0-5kg"},
+                    {"material_type": "VIDRIO", "weight_range_declared": "5-10kg"},
+                    {"material_type": "PAPEL", "weight_range_declared": "0-5kg"},
+                ],
+            },
+        )
+        assert res.status_code == 201, res.text
+        created = res.json()
+        assert len(created) == 3
+        codes = {item["package_code"] for item in created}
+        assert len(codes) == 3
+        assert [item["material_type"] for item in created] == ["PLASTICO", "VIDRIO", "PAPEL"]
+
+        # 2. Same citizen can keep registering additional bags at the same container
+        extra = client.post(
+            "/api/v1/drop-and-go/requests/batch",
+            headers=citizen_hdr,
+            json={
+                "citizen_id": 2,
+                "container_code": "CONT-EDGE-01",
+                "zone_sector": "Rímac Centro",
+                "bags": [
+                    {"material_type": "METAL", "weight_range_declared": "0-5kg"},
+                ],
+            },
+        )
+        assert extra.status_code == 201
+        assert len(extra.json()) == 1
+
+        # 3. Empty bag list rejected with 422, mismatched citizen_id rejected with 403
+        empty_res = client.post(
+            "/api/v1/drop-and-go/requests/batch",
+            headers=citizen_hdr,
+            json={
+                "citizen_id": 2,
+                "container_code": "CONT-EDGE-01",
+                "zone_sector": "Rímac Centro",
+                "bags": [],
+            },
+        )
+        assert empty_res.status_code == 422
+
+        forged_res = client.post(
+            "/api/v1/drop-and-go/requests/batch",
+            headers=citizen_hdr,
+            json={
+                "citizen_id": 999,
+                "container_code": "CONT-EDGE-01",
+                "zone_sector": "Rímac Centro",
+                "bags": [{"material_type": "PLASTICO", "weight_range_declared": "0-5kg"}],
+            },
+        )
+        assert forged_res.status_code == 403
+
+        # 4. All 4 bags are listed and collected together when container is emptied
+        listed = client.get("/api/v1/drop-and-go/requests/citizen/2", headers=citizen_hdr)
+        assert listed.status_code == 200
+        assert len(listed.json()) == 4
+
+        empty_cont = client.post(
+            "/api/v1/drop-and-go/containers/CONT-EDGE-01/empty",
+            headers=driver_hdr,
+        )
+        assert empty_cont.status_code == 200
+
+        after_empty = client.get("/api/v1/drop-and-go/requests/citizen/2", headers=citizen_hdr)
+        assert after_empty.status_code == 200
+        assert all(item["status"] == "RECOLECTADA" for item in after_empty.json())
+    finally:
+        app.dependency_overrides.clear()

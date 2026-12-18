@@ -9,7 +9,7 @@ from app.modules.drop_and_go.observers import (
     PackageStatusCollectedObserver,
 )
 from app.modules.drop_and_go.repository import DropAndGoRepository
-from app.modules.drop_and_go.schemas import DropAndGoCreateInput
+from app.modules.drop_and_go.schemas import DropAndGoBatchCreateInput, DropAndGoCreateInput
 
 
 class DropAndGoService:
@@ -19,6 +19,9 @@ class DropAndGoService:
 
     def create_request(self, payload: DropAndGoCreateInput) -> DropAndGoRequest:
         return self._repo.create(payload)
+
+    def create_batch_requests(self, payload: DropAndGoBatchCreateInput) -> List[DropAndGoRequest]:
+        return self._repo.create_batch(payload)
 
     def get_citizen_requests(self, citizen_id: int) -> List[DropAndGoRequest]:
         return self._repo.get_by_citizen(citizen_id)

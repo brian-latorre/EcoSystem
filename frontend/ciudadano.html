@@ -95,8 +95,8 @@
 
       <div class="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
         <div class="border-b border-[#E2E8F0] pb-3">
-          <h2 class="text-base font-bold text-[#0F172A]">Registrar bolsa Drop &amp; Go</h2>
-          <p class="text-xs text-[#475569] mt-0.5">Registra tu bolsa de reciclaje y obtén un código único de seguimiento.</p>
+          <h2 class="text-base font-bold text-[#0F172A]">Registrar bolsas Drop &amp; Go</h2>
+          <p class="text-xs text-[#475569] mt-0.5">Registra una o varias bolsas con distintos materiales y obtén un código único por cada bolsa.</p>
         </div>
 
         <form id="dropGoForm" class="space-y-3.5">
@@ -104,38 +104,21 @@
             <label for="dropContainer" class="block text-xs font-semibold text-[#475569] mb-1">Contenedor seleccionado</label>
             <input id="dropContainer" type="text" readonly placeholder="Selecciona un contenedor en el mapa" class="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 py-2 text-sm text-[#0F172A]">
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label for="materialType" class="block text-xs font-semibold text-[#475569] mb-1">Tipo de material</label>
-              <select id="materialType" required class="w-full bg-white border border-[#E2E8F0] rounded-lg px-3 py-2 text-sm text-[#0F172A]">
-                <option value="">Selecciona el material</option>
-                <option value="PLASTICO">Plástico</option>
-                <option value="PAPEL">Papel</option>
-                <option value="VIDRIO">Vidrio</option>
-                <option value="METAL">Metal</option>
-              </select>
-            </div>
-            <div>
-              <label for="weightRange" class="block text-xs font-semibold text-[#475569] mb-1">Peso estimado</label>
-              <select id="weightRange" required class="w-full bg-white border border-[#E2E8F0] rounded-lg px-3 py-2 text-sm text-[#0F172A]">
-                <option value="">Selecciona un rango</option>
-                <option value="0-5kg">0 a 5 kg</option>
-                <option value="5-10kg">5 a 10 kg</option>
-                <option value="10-20kg">10 a 20 kg</option>
-              </select>
-            </div>
-          </div>
+          <div id="bagRows" class="space-y-2.5"></div>
+          <button id="addBagRowBtn" type="button" class="w-full bg-[#F8FAFC] hover:bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] py-2 rounded-lg font-semibold text-xs transition">
+            + Agregar otra bolsa o material
+          </button>
           <button id="dropGoButton" type="submit" class="w-full bg-[#047857] hover:bg-[#065F46] disabled:opacity-50 text-white py-2.5 rounded-lg font-semibold text-sm transition">
-            Registrar bolsa Drop &amp; Go
+            Registrar bolsas Drop &amp; Go
           </button>
         </form>
 
         <div id="dropGoMessage" role="status" aria-live="polite" class="hidden rounded-lg p-3 text-xs font-medium"></div>
 
-        <div id="packageResult" class="hidden bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg p-4 text-center">
-          <p class="text-xs text-[#065F46] font-semibold">Código de seguimiento</p>
-          <p id="packageCode" class="text-xl font-bold text-[#0F172A] break-all mt-1 font-mono"></p>
-          <p class="text-xs text-[#475569] mt-1">Anota este código en tu bolsa antes de depositarla.</p>
+        <div id="packageResult" class="hidden bg-[#ECFDF5] border border-[#A7F3D0] rounded-lg p-4 space-y-2">
+          <p id="packageResultTitle" class="text-xs text-[#065F46] font-semibold text-center">Códigos de seguimiento</p>
+          <div id="packageCodesList" class="space-y-1.5"></div>
+          <p class="text-xs text-[#475569] text-center">Anota cada código en su bolsa correspondiente antes de depositarla.</p>
         </div>
       </div>
     </section>
@@ -403,6 +386,98 @@
 
     const dropGoForm = document.getElementById("dropGoForm");
     const dropGoButton = document.getElementById("dropGoButton");
+    const bagRowsContainer = document.getElementById("bagRows");
+    const addBagRowBtn = document.getElementById("addBagRowBtn");
+
+    const MATERIAL_OPTIONS = [
+      { value: "", label: "Selecciona el material" },
+      { value: "PLASTICO", label: "Plástico" },
+      { value: "PAPEL", label: "Papel" },
+      { value: "VIDRIO", label: "Vidrio" },
+      { value: "METAL", label: "Metal" }
+    ];
+
+    const WEIGHT_OPTIONS = [
+      { value: "", label: "Selecciona un rango" },
+      { value: "0-5kg", label: "0 a 5 kg" },
+      { value: "5-10kg", label: "5 a 10 kg" },
+      { value: "10-20kg", label: "10 a 20 kg" }
+    ];
+
+    const MAX_BAGS_PER_BATCH = 20;
+
+    function buildSelect(options, fieldClass) {
+      const select = document.createElement("select");
+      select.required = true;
+      select.className = `${fieldClass} w-full bg-white border border-[#E2E8F0] rounded-lg px-3 py-2 text-sm text-[#0F172A]`;
+      for (const opt of options) {
+        const optionEl = document.createElement("option");
+        optionEl.value = opt.value;
+        optionEl.textContent = opt.label;
+        select.appendChild(optionEl);
+      }
+      return select;
+    }
+
+    function syncBagRowControls() {
+      const rows = bagRowsContainer.querySelectorAll(".bag-row");
+      rows.forEach((row, index) => {
+        const badge = row.querySelector(".bag-row-label");
+        if (badge) badge.textContent = `Bolsa ${index + 1}`;
+        const removeBtn = row.querySelector(".bag-row-remove");
+        if (removeBtn) {
+          removeBtn.classList.toggle("hidden", rows.length <= 1);
+        }
+      });
+      addBagRowBtn.disabled = rows.length >= MAX_BAGS_PER_BATCH;
+    }
+
+    function addBagRow() {
+      if (bagRowsContainer.querySelectorAll(".bag-row").length >= MAX_BAGS_PER_BATCH) return;
+      const row = document.createElement("div");
+      row.className = "bag-row bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-3 space-y-2";
+
+      const header = document.createElement("div");
+      header.className = "flex items-center justify-between";
+      const title = document.createElement("span");
+      title.className = "bag-row-label text-xs font-semibold text-[#0F172A]";
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "bag-row-remove text-xs font-semibold text-rose-600 hover:underline";
+      removeBtn.textContent = "Quitar";
+      removeBtn.addEventListener("click", () => {
+        row.remove();
+        syncBagRowControls();
+      });
+      header.append(title, removeBtn);
+
+      const grid = document.createElement("div");
+      grid.className = "grid grid-cols-1 sm:grid-cols-2 gap-3";
+
+      const matWrap = document.createElement("div");
+      const matLabel = document.createElement("label");
+      matLabel.className = "block text-xs font-semibold text-[#475569] mb-1";
+      matLabel.textContent = "Tipo de material";
+      const matSelect = buildSelect(MATERIAL_OPTIONS, "bag-material");
+      matWrap.append(matLabel, matSelect);
+
+      const weightWrap = document.createElement("div");
+      const weightLabel = document.createElement("label");
+      weightLabel.className = "block text-xs font-semibold text-[#475569] mb-1";
+      weightLabel.textContent = "Peso estimado";
+      const weightSelect = buildSelect(WEIGHT_OPTIONS, "bag-weight");
+      weightWrap.append(weightLabel, weightSelect);
+
+      grid.append(matWrap, weightWrap);
+      row.append(header, grid);
+      bagRowsContainer.appendChild(row);
+      syncBagRowControls();
+    }
+
+    function resetBagRows() {
+      bagRowsContainer.replaceChildren();
+      addBagRow();
+    }
 
     function showDropGoMessage(message, error = false) {
       const element = document.getElementById("dropGoMessage");
@@ -424,18 +499,28 @@
         return;
       }
 
+      const rows = Array.from(bagRowsContainer.querySelectorAll(".bag-row"));
+      const bags = rows.map((row) => ({
+        material_type: row.querySelector(".bag-material").value,
+        weight_range_declared: row.querySelector(".bag-weight").value
+      }));
+
+      if (!bags.length || bags.some((b) => !b.material_type || !b.weight_range_declared)) {
+        showDropGoMessage("Completa el material y peso estimado en todas las bolsas.", true);
+        return;
+      }
+
       const payload = {
         citizen_id: citizenId,
         container_code: selectedContainer.code,
-        material_type: document.getElementById("materialType").value,
-        weight_range_declared: document.getElementById("weightRange").value,
-        zone_sector: getUserSector()
+        zone_sector: getUserSector(),
+        bags
       };
 
       dropGoButton.disabled = true;
-      dropGoButton.textContent = "Registrando bolsa...";
+      dropGoButton.textContent = bags.length > 1 ? "Registrando bolsas..." : "Registrando bolsa...";
       try {
-        const response = await fetch(`${DROP_GO_API}/requests`, {
+        const response = await fetch(`${DROP_GO_API}/requests/batch`, {
           method: "POST",
           headers: getAuthHeaders(true),
           body: JSON.stringify(payload)
@@ -444,17 +529,41 @@
         if (!response.ok) {
           throw new Error(typeof result.detail === "string" ? result.detail : `Error ${response.status}`);
         }
-        document.getElementById("packageCode").textContent = result.package_code;
+        const created = Array.isArray(result) ? result : [result];
+        const codesList = document.getElementById("packageCodesList");
+        codesList.replaceChildren();
+        for (const item of created) {
+          const itemRow = document.createElement("div");
+          itemRow.className = "bg-white border border-[#A7F3D0] rounded-md px-3 py-2 flex items-center justify-between gap-2";
+          const codeEl = document.createElement("span");
+          codeEl.className = "font-mono font-bold text-sm text-[#0F172A]";
+          codeEl.textContent = item.package_code;
+          const metaEl = document.createElement("span");
+          metaEl.className = "text-xs text-[#475569]";
+          metaEl.textContent = `${item.material_type} · ${item.weight_range_declared}`;
+          itemRow.append(codeEl, metaEl);
+          codesList.appendChild(itemRow);
+        }
+        document.getElementById("packageResultTitle").textContent =
+          created.length === 1 ? "Código de seguimiento" : `Códigos de seguimiento (${created.length} bolsas)`;
         document.getElementById("packageResult").classList.remove("hidden");
-        showDropGoMessage("Bolsa registrada correctamente.");
+        showDropGoMessage(
+          created.length === 1
+            ? "Bolsa registrada correctamente."
+            : `Se registraron ${created.length} bolsas correctamente.`
+        );
+        resetBagRows();
         await loadCitizenPackages();
       } catch (error) {
         showDropGoMessage(error.message, true);
       } finally {
         dropGoButton.disabled = false;
-        dropGoButton.textContent = "Registrar bolsa Drop & Go";
+        dropGoButton.textContent = "Registrar bolsas Drop & Go";
       }
     }
+
+    addBagRowBtn.addEventListener("click", addBagRow);
+    resetBagRows();
 
     async function loadCitizenPackages() {
       const list = document.getElementById("packageList");
@@ -483,7 +592,7 @@
           code.textContent = pkg.package_code;
           const details = document.createElement("p");
           details.className = "text-[#475569]";
-          details.textContent = `${pkg.material_type} · ${pkg.weight_range_declared}`;
+          details.textContent = `${pkg.material_type} · ${pkg.weight_range_declared} · ${pkg.container_code}`;
           left.append(code, details);
 
           const statusBadge = document.createElement("span");

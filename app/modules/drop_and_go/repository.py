@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from app.modules.drop_and_go.models import CitizenAlertNotification, DropAndGoRequest
-from app.modules.drop_and_go.schemas import DropAndGoCreateInput
+from app.modules.drop_and_go.schemas import DropAndGoBatchCreateInput, DropAndGoCreateInput
 
 
 class DropAndGoRepository:
@@ -27,6 +27,30 @@ class DropAndGoRepository:
         self.db.refresh(entity)
 
         return entity
+
+    def create_batch(self, payload: DropAndGoBatchCreateInput) -> List[DropAndGoRequest]:
+        entities = [
+            DropAndGoRequest(
+                citizen_id=payload.citizen_id,
+                container_code=payload.container_code,
+                material_type=bag.material_type.upper(),
+                weight_range_declared=bag.weight_range_declared,
+                zone_sector=payload.zone_sector,
+                status="REGISTRADA",
+            )
+            for bag in payload.bags
+        ]
+
+        try:
+            self.db.add_all(entities)
+            self.db.commit()
+            for entity in entities:
+                self.db.refresh(entity)
+        except Exception:
+            self.db.rollback()
+            raise
+
+        return entities
 
     def get_by_citizen(self, citizen_id: int) -> List[DropAndGoRequest]:
         stmt = (
