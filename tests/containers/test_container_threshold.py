@@ -83,8 +83,8 @@ def test_duplicate_vote(client, container_id):
 
         assert len(votes) == 1
 
-# Tests para verificar que un contenedor lleno no acepta más reportes
-def test_full_container_rejects_more_reports(
+# Tests para verificar que un contenedor lleno sigue aceptando reportes de otros ciudadanos
+def test_full_container_accepts_more_reports(
     client, container_id
 ):
     for citizen_id in (10, 11, 12):
@@ -94,11 +94,20 @@ def test_full_container_rejects_more_reports(
 
     response = report(client, container_id, 13)
 
-    assert response.status_code == 409
+    assert response.status_code == 200
+    data = response.json()
+    assert data["reports_registered"] == 4
+    assert data["current_status"] == "LLENO"
+    assert data["ready_for_tsp_collection"] is True
+
+    # El mismo ciudadano no puede reportar dos veces incluso estando lleno
+    duplicate = report(client, container_id, 13)
+    assert duplicate.status_code == 409
 
     with TestingSessionLocal() as db:
         container = db.get(Container, container_id)
-        assert container.current_reports_count == 3
+        assert container.current_reports_count == 4
+        assert container.status == "LLENO"
 
 # Tests para verificar que un contenedor inactivo no acepta reportes
 def test_invalid_citizen_id(client, container_id):
@@ -253,9 +262,11 @@ def test_full_container_generates_one_event(client, container_id):
         assert events[0].event_type == "container.full"
         assert events[0].processed_at is None
 
-    # No se registra otro evento
+    # Reportes adicionales sobre un contenedor ya lleno se registran sin duplicar el evento
     response = report(client, container_id, 13)
-    assert response.status_code == 409
+    assert response.status_code == 200
+    assert response.json()["reports_registered"] == 4
+    assert response.json()["current_status"] == "LLENO"
 
     with TestingSessionLocal() as db:
         events = db.scalars(

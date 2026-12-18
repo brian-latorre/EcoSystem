@@ -257,7 +257,8 @@ def test_edge_cases_across_containers_routing_drop_and_go_plant_and_governance()
             == 401
         )
 
-        # 2. Container threshold=1 turns LLENO on first vote, then rejects duplicate/full with 409
+        # 2. Container threshold=1 turns LLENO on first vote, rejects same citizen with 409,
+        #    but allows another citizen to keep reporting on a full container
         r1 = client.post(
             "/api/v1/containers/1/report-full",
             headers=citizen_hdr,
@@ -272,6 +273,16 @@ def test_edge_cases_across_containers_routing_drop_and_go_plant_and_governance()
             json={"citizen_id": 2},
         )
         assert dup_full.status_code == 409
+
+        other_citizen_hdr = _auth_header(99, "CIUDADANO", "vecino99@rimac.pe")
+        r2 = client.post(
+            "/api/v1/containers/1/report-full",
+            headers=other_citizen_hdr,
+            json={"citizen_id": 99},
+        )
+        assert r2.status_code == 200
+        assert r2.json()["reports_registered"] == 2
+        assert r2.json()["current_status"] == "LLENO"
 
         # 3. Drop & Go create + accent-insensitive arrival notification + empty reset
         bag = client.post(

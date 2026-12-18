@@ -75,15 +75,15 @@
     <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
       <div class="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
         <div class="border-b border-[#E2E8F0] pb-3">
-          <h2 class="text-base font-bold text-[#0F172A]">Reportar contenedor lleno</h2>
-          <p class="text-xs text-[#475569] mt-0.5">Selecciona un contenedor disponible en el mapa y registra tu aviso.</p>
+          <h2 class="text-base font-bold text-[#0F172A]">Reportar contenedor</h2>
+          <p class="text-xs text-[#475569] mt-0.5">Selecciona cualquier contenedor en el mapa (disponible o lleno) y registra tu aviso para priorizar su recojo.</p>
         </div>
 
         <form id="reportForm" class="space-y-3.5">
           <input id="citizenId" type="hidden">
           <div>
             <label for="containerId" class="block text-xs font-semibold text-[#475569] mb-1">Contenedor seleccionado</label>
-            <input id="containerId" type="text" readonly placeholder="Selecciona un marcador verde en el mapa" class="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 py-2 text-sm text-[#0F172A]">
+            <input id="containerId" type="text" readonly placeholder="Selecciona un contenedor en el mapa" class="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 py-2 text-sm text-[#0F172A]">
           </div>
           <button id="reportButton" type="submit" class="w-full bg-[#047857] hover:bg-[#065F46] disabled:opacity-50 text-white py-2.5 rounded-lg font-semibold text-sm transition">
             Enviar reporte de llenado
@@ -294,7 +294,11 @@
       selectedContainer = container;
       containerInput.value = `${container.code} - ${container.name}`;
       document.getElementById("dropContainer").value = `${container.code} - ${container.name}`;
-      showMessage(`Seleccionaste: ${container.name}`);
+      if (container.status === "LLENO") {
+        showMessage(`Seleccionaste: ${container.name} (Lleno — puedes registrar tu bolsa o sumar un reporte de recojo)`);
+      } else {
+        showMessage(`Seleccionaste: ${container.name}`);
+      }
     }
 
     async function loadContainers() {
@@ -342,15 +346,13 @@
           reports.textContent = `Reportes registrados: ${container.current_reports_count}`;
           popup.append(name, address, state, reports);
 
-          if (container.status === "DISPONIBLE") {
-            const chooseButton = document.createElement("button");
-            chooseButton.type = "button";
-            chooseButton.textContent = "Seleccionar contenedor";
-            chooseButton.style.cssText =
-              "background:#047857;color:white;padding:6px 10px;border-radius:6px;cursor:pointer;margin-top:6px;font-weight:600";
-            chooseButton.addEventListener("click", () => selectContainer(container));
-            popup.append(chooseButton);
-          }
+          const chooseButton = document.createElement("button");
+          chooseButton.type = "button";
+          chooseButton.textContent = "Seleccionar contenedor";
+          chooseButton.style.cssText =
+            "background:#047857;color:white;padding:6px 10px;border-radius:6px;cursor:pointer;margin-top:6px;font-weight:600";
+          chooseButton.addEventListener("click", () => selectContainer(container));
+          popup.append(chooseButton);
 
           marker.bindPopup(popup);
           marker.addTo(markerLayer);
@@ -368,7 +370,7 @@
     async function reportFull(event) {
       event.preventDefault();
       if (!selectedContainer) {
-        showMessage("Selecciona primero un contenedor disponible en el mapa.", true);
+        showMessage("Selecciona primero un contenedor en el mapa.", true);
         return;
       }
       const citizenId = Number(document.getElementById("citizenId").value);
