@@ -8,6 +8,7 @@ from app.modules.auth.dependencies import get_current_user, require_roles
 from app.modules.auth.models import UserRole
 from app.modules.drop_and_go.schemas import (
     CitizenNotificationResponse,
+    DropAndGoBatchCreateInput,
     DropAndGoCreateInput,
     DropAndGoResponse,
 )
@@ -55,6 +56,20 @@ def create_drop_and_go_request(
 ):
     _enforce_citizen_ownership(current_user, payload.citizen_id)
     return service.create_request(payload)
+
+
+@router.post(
+    "/requests/batch",
+    response_model=List[DropAndGoResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+def create_drop_and_go_batch_requests(
+    payload: DropAndGoBatchCreateInput,
+    service: DropAndGoService = Depends(get_drop_and_go_service),
+    current_user: dict = Depends(get_current_user),
+):
+    _enforce_citizen_ownership(current_user, payload.citizen_id)
+    return service.create_batch_requests(payload)
 
 
 @router.get(
