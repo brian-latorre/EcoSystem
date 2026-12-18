@@ -85,6 +85,10 @@ def _resolve_routing_source(sources: List[str]) -> str:
     return sources[0]
 
 
+def _is_same_location(a: GeoNode, b: GeoNode) -> bool:
+    return abs(a.latitude - b.latitude) <= 1e-6 and abs(a.longitude - b.longitude) <= 1e-6
+
+
 def _build_route_plan(
     depot: GeoNode,
     ordered_nodes: List[GeoNode],
@@ -94,7 +98,24 @@ def _build_route_plan(
     savings_vs_baseline_km: float = 0.0,
     return_depot: Optional[GeoNode] = None,
 ) -> RoutePlan:
+    end_depot = return_depot or depot
     if not ordered_nodes:
+        if not _is_same_location(depot, end_depot):
+            return_km = distance_metric(depot, end_depot)
+            return RoutePlan(
+                algorithm=algorithm,
+                total_stops=0,
+                total_distance_km=round(return_km, 2),
+                estimated_total_minutes=round((return_km / speed) * 60, 1),
+                ordered_stops=[],
+                route_geometry=[],
+                return_geometry=[
+                    [depot.latitude, depot.longitude],
+                    [end_depot.latitude, end_depot.longitude],
+                ],
+                routing_source="haversine_geodesic",
+                savings_vs_baseline_km=0.0,
+            )
         return RoutePlan(
             algorithm=algorithm,
             total_stops=0,
@@ -157,7 +178,29 @@ def _build_road_route_plan(
     savings_vs_baseline_km: float = 0.0,
     return_depot: Optional[GeoNode] = None,
 ) -> RoutePlan:
+    end_depot = return_depot or depot
     if not ordered_nodes:
+        if not _is_same_location(depot, end_depot):
+            return_leg = leg_lookup(depot, end_depot)
+            return_km = float(return_leg["distance_km"])
+            return_min = float(return_leg["duration_min"])
+            return_geometry = return_leg.get("geometry") or [
+                [depot.latitude, depot.longitude],
+                [end_depot.latitude, end_depot.longitude],
+            ]
+            return RoutePlan(
+                algorithm=algorithm,
+                total_stops=0,
+                total_distance_km=round(return_km, 2),
+                estimated_total_minutes=round(return_min, 1),
+                ordered_stops=[],
+                route_geometry=[],
+                return_geometry=return_geometry,
+                routing_source=_resolve_routing_source(
+                    [str(return_leg.get("source", "fallback_estimated"))]
+                ),
+                savings_vs_baseline_km=0.0,
+            )
         return RoutePlan(
             algorithm=algorithm,
             total_stops=0,

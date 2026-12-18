@@ -120,7 +120,7 @@
               Próximas paradas
             </span>
             <span class="inline-flex items-center gap-1.5">
-              <span class="w-4 h-0.5 border-t-2 border-dashed border-[#64748b] inline-block"></span>
+              <span class="w-4 h-0.5 border-t-2 border-dashed border-[#2563eb] inline-block"></span>
               Cochera (retorno)
             </span>
           </div>
@@ -416,14 +416,46 @@
         listEl.innerHTML = "";
 
         if (!data.ordered_stops.length) {
-          listEl.innerHTML = `
-            <li class="p-4 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-center space-y-1.5">
-              <p class="font-bold text-sm">Ruta del día completada</p>
-              <p class="text-xs">No quedan contenedores llenos pendientes de vaciado.</p>
-            </li>`;
-          map.setView(currentTruckPosition ? [currentTruckPosition.latitude, currentTruckPosition.longitude] : MUNICIPAL_GARAGE, 14);
+          if (currentTruckPosition) {
+            document.getElementById("routeStatus").textContent =
+              `Regresando a Cochera Municipal desde ${currentTruckPosition.code}`;
+            const returnGeometry = (data.return_geometry && data.return_geometry.length >= 2)
+              ? data.return_geometry
+              : [[currentTruckPosition.latitude, currentTruckPosition.longitude], MUNICIPAL_GARAGE];
+
+            L.polyline(returnGeometry, {
+              color: "#ffffff",
+              weight: 8,
+              opacity: 0.9
+            }).addTo(routeLayer);
+            L.polyline(returnGeometry, {
+              color: "#2563eb",
+              weight: 5,
+              dashArray: "10, 8",
+              opacity: 0.98
+            }).addTo(routeLayer);
+
+            listEl.innerHTML = `
+              <li class="p-4 rounded-xl bg-[#EFF6FF] border-2 border-[#2563eb] text-[#1E3A8A] text-center space-y-2">
+                <p class="font-bold text-sm">Ruta del día completada</p>
+                <p class="text-xs text-[#1E40AF]">No quedan contenedores llenos pendientes. Sigue la línea azul para regresar a la Cochera Municipal.</p>
+                <p class="text-xs font-semibold text-[#0F172A] bg-white border border-[#BFDBFE] rounded-lg py-1.5 px-2.5">
+                  Retorno a cochera: ${data.total_distance_km} km · ${data.estimated_total_minutes} min
+                </p>
+              </li>`;
+            map.fitBounds(returnGeometry, { padding: [44, 44], maxZoom: 15 });
+          } else {
+            listEl.innerHTML = `
+              <li class="p-4 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-center space-y-1.5">
+                <p class="font-bold text-sm">Ruta del día completada</p>
+                <p class="text-xs">No quedan contenedores llenos pendientes de vaciado.</p>
+              </li>`;
+            map.setView(MUNICIPAL_GARAGE, 14);
+          }
           return;
         }
+
+        updateShiftHeader();
 
         const originPoint = currentTruckPosition
           ? [currentTruckPosition.latitude, currentTruckPosition.longitude]
@@ -458,7 +490,8 @@
         const returnGeometry = (data.return_geometry && data.return_geometry.length >= 2)
           ? data.return_geometry
           : [fallbackCoords[fallbackCoords.length - 1], MUNICIPAL_GARAGE];
-        L.polyline(returnGeometry, { color: "#64748b", weight: 2.5, dashArray: "6, 8", opacity: 0.75 }).addTo(routeLayer);
+        L.polyline(returnGeometry, { color: "#ffffff", weight: 6, opacity: 0.7 }).addTo(routeLayer);
+        L.polyline(returnGeometry, { color: "#2563eb", weight: 3.5, dashArray: "8, 8", opacity: 0.9 }).addTo(routeLayer);
 
         map.fitBounds(mainGeometry, { padding: [36, 36], maxZoom: 15 });
       } catch (err) {

@@ -417,3 +417,54 @@ def test_adapter_cache_rounding_and_ttl_expiration(monkeypatch):
     now["t"] += 301.0
     adapter.get_road_leg((-12.029801, -77.028501), (-12.036501, -77.024101))
     assert calls["count"] == 2
+
+
+def test_return_leg_computed_when_all_stops_emptied_and_truck_away_from_depot():
+    last_stop = GeoNode(-1, "TRUCK-CURRENT", -12.0365, -77.0241, "Último contenedor vaciado")
+    garage = GeoNode(0, "DEPOT-RIMAC", -12.0298, -77.0285, "Cochera Municipal del Rímac")
+
+    # 1. Geodesic strategy calculates return distance, duration, and return_geometry
+    nn_plan = NearestNeighborTSPStrategy().calculate_route(last_stop, [], return_depot=garage)
+    assert nn_plan.total_stops == 0
+    assert nn_plan.ordered_stops == []
+    assert nn_plan.route_geometry == []
+    assert nn_plan.total_distance_km > 0.0
+    assert nn_plan.estimated_total_minutes > 0.0
+    assert nn_plan.return_geometry == [
+        [last_stop.latitude, last_stop.longitude],
+        [garage.latitude, garage.longitude],
+    ]
+
+    # 2. Road-network TwoOpt strategy uses adapter for return leg when stops are empty
+    class _StubAdapter(IExternalDistancePort):
+        def get_driving_distance_km(
+            self, origin: Tuple[float, float], destination: Tuple[float, float]
+        ) -> float:
+            return 1.35
+
+        def get_road_leg(
+            self, origin: Tuple[float, float], destination: Tuple[float, float]
+        ) -> Dict[str, Any]:
+            return {
+                "distance_km": 1.35,
+                "duration_min": 4.2,
+                "geometry": [
+                    [origin[0], origin[1]],
+                    [-12.0330, -77.0260],
+                    [destination[0], destination[1]],
+                ],
+                "source": "osrm_street_network",
+            }
+
+    road_plan = TwoOptTSPStrategy(_StubAdapter()).calculate_route(
+        last_stop, [], return_depot=garage
+    )
+    assert road_plan.total_stops == 0
+    assert road_plan.ordered_stops == []
+    assert road_plan.route_geometry == []
+    assert road_plan.total_distance_km == 1.35
+    assert road_plan.estimated_total_minutes == 4.2
+    assert road_plan.routing_source == "osrm_street_network"
+    assert len(road_plan.return_geometry) == 3
+    assert road_plan.return_geometry[0] == [last_stop.latitude, last_stop.longitude]
+    assert road_plan.return_geometry[-1] == [garage.latitude, garage.longitude]
